@@ -101,6 +101,9 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: controller/core/go.mod
+      - name: Test the Go core
+        working-directory: controller/core
+        run: go test ./...
       - name: GTK and WebKitGTK
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Build the Linux controller
