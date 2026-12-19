@@ -111,7 +111,7 @@ final class VirtualDisplayController {
     });
     private final AtomicBoolean streamEncoding = new AtomicBoolean(false);
 
-    private static final ComponentName HOME = new ComponentName("com.tyco.ddremote", "com.ybblab.ddremote.VirtualHomeActivity");
+    static final ComponentName HOME = new ComponentName("com.tyco.ddremote", "com.ybblab.ddremote.VirtualHomeActivity");
     private volatile int displayId = -1;
     private volatile Set<String> allowedPackages = Set.of();
     private volatile String permissionControllerPackage;

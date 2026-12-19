@@ -116,3 +116,75 @@ jobs:
           name: DD-Remote-linux-x86_64
           path: dist/*/DD-Remote-Controller-*-linux-x86_64.tar.gz
           if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [packages, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Collect artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets dist
+          gh run download "$GITHUB_RUN_ID" -D release-assets
+          find release-assets -type f -exec cp -f {} dist/ \;
+          apk=$(ls dist/DD-Remote-Host-*-android.apk)
+          version=$(basename "$apk" | sed -E 's/^DD-Remote-Host-(.+)-android\.apk$/\1/')
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          (cd dist && rm -f SHA256SUMS && sha256sum DD-Remote-* | sort -k2 > SHA256SUMS)
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path("dist")
+          manifest_path = root / "release.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          for p in sorted(root.glob("DD-Remote-Controller-*-linux-*.tar.gz")):
+              data = p.read_bytes()
+              manifest.setdefault("assets", {})[p.name] = {
+                  "size": len(data), "sha256": hashlib.sha256(data).hexdigest()
+              }
+          manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          PY
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="$VERSION" SHA="$GITHUB_SHA" python3 - <<'PY'
+          import os, pathlib
+          version = os.environ["VERSION"]
+          sha = os.environ["SHA"][:7]
+          body = f"""Fork 自动构建，基于上游 DD-Remote {version}（提交 `{sha}`）。
+
+          ## 本 fork 改动
+          - 支持 EasyTier 跨网组网下通过被控端局域网二维码配对连接：控制端拨号在本机直连子网内保持原有直连路径，其他私网 IPv4 目标改走系统路由（EasyTier TUN / 子网代理）；暂不恢复 mDNS 自动发现列表。
+          - 被控端局域网监听接受任意私网 IPv4 来源地址。
+          - Android 应用 ID：被控端 `com.tyco.ddremote`，控制端 `com.tyco.ddremote.controller`。
+          - 修复包名变更后输入法服务组件与虚拟桌面 Home 组件解析错误，恢复被控端远程输入法正常使用。
+          - Android release 产物使用 `fapiao-release.jks` 签名，APK Signature Scheme v2 / v3 验签通过。
+
+          ## 产物说明
+          - `DD-Remote-Host-{version}-android.apk`：被控端 Android（com.tyco.ddremote）
+          - `DD-Remote-Controller-{version}-android.apk`：控制端 Android（com.tyco.ddremote.controller）
+          - `DD-Remote-Controller-{version}-macos-universal.dmg`：macOS 控制端
+          - `DD-Remote-Controller-{version}-windows-x64.exe`：Windows 控制端安装程序
+          - `DD-Remote-Controller-{version}-linux-x86_64.tar.gz`：Linux 控制端
+          - `DD-Remote-Controller-{version}-ios.ipa`：iOS/iPadOS 控制端（未签名，需自签）
+          - `SHA256SUMS`、`release.json`：校验和与更新清单
+          """
+          pathlib.Path("release-notes.md").write_text(body, encoding="utf-8")
+          PY
+          tag="v$VERSION"
+          title="DD-Remote $VERSION (Tyco fork)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md
+          else
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md
+          fi

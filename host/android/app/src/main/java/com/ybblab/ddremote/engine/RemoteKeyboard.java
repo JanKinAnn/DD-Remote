@@ -7,6 +7,8 @@ import android.content.ComponentName;
 import android.provider.Settings;
 import android.util.Log;
 
+import com.ybblab.ddremote.RemoteInputMethod;
+
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -30,7 +32,8 @@ final class RemoteKeyboard {
     private String previous;
 
     RemoteKeyboard(String packageName, File saved) {
-        component = new ComponentName(packageName, packageName + ".RemoteInputMethod");
+        // The installed package (applicationId) can differ from the Java package that holds the service class.
+        component = new ComponentName(packageName, RemoteInputMethod.class.getName());
         id = component.flattenToShortString();
         this.saved = saved;
     }

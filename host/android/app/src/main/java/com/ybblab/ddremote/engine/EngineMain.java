@@ -492,12 +492,12 @@ public final class EngineMain {
                 return new Reply(result, null);
             }
             case "tasks":
-                result.put("tasks", DisplayContentInspector.virtualTasks(id, new ComponentName(PACKAGE, PACKAGE + ".VirtualHomeActivity")));
+                result.put("tasks", DisplayContentInspector.virtualTasks(id, VirtualDisplayController.HOME));
                 return new Reply(result, null);
             case "close_task":
                 boolean closed = DisplayContentInspector.closeVirtualTask(id, request.getInt("id"),
                         ComponentName.unflattenFromString(request.getString("component")),
-                        new ComponentName(PACKAGE, PACKAGE + ".VirtualHomeActivity"));
+                        VirtualDisplayController.HOME);
                 if (closed) audio.onTasksChanged();
                 result.put("ok", closed);
                 return new Reply(result, null);
