@@ -60,7 +60,7 @@ jobs:
         run: |
           set -o pipefail
           scripts/build-easytier-android.sh all > "$RUNNER_TEMP/easytier-build.log" 2>&1 || {
-            tail -n 60 "$RUNNER_TEMP/easytier-build.log" | sed 's/^/::error::/'
+            tail -n 12 "$RUNNER_TEMP/easytier-build.log" | sed 's/^/::error::/'
             exit 1
           }
       - name: Prepare Android signing key
