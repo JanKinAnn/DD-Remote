@@ -262,3 +262,7 @@ body{background:var(--canvas);color:var(--ink);font:13.5px/19px var(--sans);-web
 .update-dot,.update-settings.has-update::after{width:7px;height:7px;border-radius:50%;background:var(--err);flex:none}
 .update-settings{position:relative}
 .update-settings.has-update::after{content:"";position:absolute;top:4px;right:4px;pointer-events:none}
+
+/* Immersive landscape is only activated after the Android host declares the capability. */
+html.immersive-landscape .topbar{display:none}
+html.immersive-landscape .remote{inset:0;padding:0}

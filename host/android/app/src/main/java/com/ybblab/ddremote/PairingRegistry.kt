@@ -10,10 +10,11 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * Expiring, single-use pairing and per-device revocable controller credentials.
+ * Expiring pairing window and per-device revocable controller credentials.
  *
- * A pairing code is six digits a person can read off the phone and type. It lasts five minutes and is thrown away
- * after [MAX_FAILURES] wrong tries, so guessing it is hopeless. [now] is a monotonic clock for that expiry;
+ * The pairing window is opened only while the owner is looking at the pairing page. It accepts a single successful
+ * pairing after the controller proves the on-screen TLS key fingerprint and, unless the trusted-environment option is
+ * enabled, the access password checked by [AccessLock]. [now] is a monotonic clock used for expiry;
  * [wallClock] stamps when a device was paired and last seen, which the phone shows as dates.
  */
 class PairingRegistry(
@@ -32,12 +33,12 @@ class PairingRegistry(
         val client: String = "",
     )
 
-    /** How the code reached the controller: typed in, opened from a copied link, or scanned from the QR code. */
+    /** How the controller reached this phone. CODE is kept only to read old paired-device records. */
     enum class Via(val wire: String) {
-        CODE("code"), LINK("link"), QR("qr");
+        CODE("code"), LINK("link"), QR("qr"), IP("ip");
 
         companion object {
-            fun of(wire: String?): Via = entries.firstOrNull { it.wire == wire } ?: CODE
+            fun of(wire: String?): Via = entries.firstOrNull { it.wire == wire } ?: IP
         }
     }
 
@@ -57,60 +58,81 @@ class PairingRegistry(
 
     data class PairResult(val id: String, val name: String, val token: String, val device: TrustedDevice)
 
-    /** Why a pairing was refused. */
-    enum class Refusal { NO_CODE, EXPIRED, WRONG_CODE, USED_UP }
+    /** An open pairing window. [generation] changes on every begin, refresh, cancel and successful pairing. */
+    data class WindowState(val generation: Long, val expiresAtMs: Long)
 
-    sealed interface Redemption {
-        data class Paired(val result: PairResult) : Redemption
-        data class Refused(val reason: Refusal, val triesLeft: Int) : Redemption
+    private var windowGeneration = 0L
+    private var windowExpiresAt = 0L
+    private var windowOpen = false
+    private var windowEnded = WindowEnd.CLOSED
+
+    enum class WindowEnd { EXPIRED, CLOSED, CONSUMED }
+
+    /** Why the last window ended, for telling an expired window from one that was never opened or was cancelled. */
+    @Synchronized
+    fun lastWindowEnd(): WindowEnd = windowEnded
+
+    /** Opens a fresh five-minute pairing window, replacing any previous one. */
+    @Synchronized
+    fun beginWindow(): WindowState {
+        windowGeneration++
+        windowOpen = true
+        windowExpiresAt = now() + PAIRING_WINDOW_MS
+        return WindowState(windowGeneration, windowExpiresAt)
     }
 
-    private var pendingCode: String? = null
-    private var expiresAt = 0L
-    private var failures = 0
-
+    /** Closes any open pairing window and invalidates requests that were using its generation. */
     @Synchronized
-    fun createCode(): String {
-        val code = (0 until CODE_DIGITS).joinToString("") { random.nextInt(10).toString() }
-        pendingCode = code
-        expiresAt = now() + CODE_LIFETIME_MS
-        failures = 0
-        return code
+    fun cancelWindow() {
+        if (!windowOpen) return
+        windowOpen = false
+        windowExpiresAt = 0L
+        windowGeneration++
+        windowEnded = WindowEnd.CLOSED
     }
 
-    /** Invalidates any unused pairing code immediately (for example, when the owner leaves the Add device screen). */
+    /** The current open window, clearing it on expiry; null when pairing is not currently available. */
     @Synchronized
-    fun cancelCode() {
-        pendingCode = null
-        expiresAt = 0L
-        failures = 0
-    }
-
-    @Synchronized
-    fun redeem(code: String, info: DeviceInfo = DeviceInfo(), via: Via = Via.CODE, accountlessKey: String = ""): Redemption {
-        val pending = pendingCode ?: return Redemption.Refused(Refusal.NO_CODE, 0)
-        if (now() >= expiresAt) {
-            pendingCode = null
-            return Redemption.Refused(Refusal.EXPIRED, 0)
+    fun windowState(): WindowState? {
+        if (!windowOpen) return null
+        if (now() >= windowExpiresAt) {
+            windowOpen = false
+            windowExpiresAt = 0L
+            windowGeneration++
+            windowEnded = WindowEnd.EXPIRED
+            return null
         }
-        val typed = code.filter(Char::isDigit)
-        if (!MessageDigest.isEqual(pending.toByteArray(Charsets.UTF_8), typed.toByteArray(Charsets.UTF_8))) {
-            failures++
-            val left = MAX_FAILURES - failures
-            if (left <= 0) {
-                pendingCode = null
-                return Redemption.Refused(Refusal.USED_UP, 0)
-            }
-            return Redemption.Refused(Refusal.WRONG_CODE, left)
-        }
-        val result = addDevice(info, via, accountlessKey)
-        pendingCode = null
-        return Redemption.Paired(result)
+        return WindowState(windowGeneration, windowExpiresAt)
     }
 
-    /** Called by the pairing-only listener after the device owner approves its authenticated peer. */
+    /**
+     * Creates a device only if [generation] still names the current unexpired, unconsumed window and
+     * [policyValid] still holds while holding the registry lock.
+     */
     @Synchronized
-    internal fun addDevice(info: DeviceInfo, via: Via, accountlessKey: String): PairResult {
+    fun consumeWindow(
+        generation: Long,
+        info: DeviceInfo,
+        via: Via,
+        accountlessKey: String = "",
+        policyValid: () -> Boolean = { true },
+    ): PairResult? {
+        val current = windowState() ?: return null
+        if (current.generation != generation || !policyValid()) return null
+        val result = addDeviceLocked(info, via, accountlessKey)
+        windowOpen = false
+        windowExpiresAt = 0L
+        windowGeneration++
+        windowEnded = WindowEnd.CONSUMED
+        return result
+    }
+
+    /** Called by the Tailcat pairing listener after the owner approves its authenticated peer. */
+    @Synchronized
+    internal fun addDevice(info: DeviceInfo, via: Via, accountlessKey: String): PairResult =
+        addDeviceLocked(info, via, accountlessKey)
+
+    private fun addDeviceLocked(info: DeviceInfo, via: Via, accountlessKey: String): PairResult {
         val token = randomValue(32)
         val timestamp = wallClock()
         val device = TrustedDevice(
@@ -181,7 +203,10 @@ class PairingRegistry(
 
     @Synchronized
     fun revokeAll(): List<TrustedDevice> {
-        pendingCode = null
+        windowOpen = false
+        windowExpiresAt = 0L
+        windowGeneration++
+        windowEnded = WindowEnd.CLOSED
         val devices = readDevices()
         writeDevices(emptyList())
         return devices
@@ -258,9 +283,7 @@ class PairingRegistry(
         .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     companion object {
-        const val CODE_DIGITS = 6
-        const val MAX_FAILURES = 3
-        const val CODE_LIFETIME_MS = 5 * 60_000L
+        const val PAIRING_WINDOW_MS = 5 * 60_000L
         private const val EARLIEST_DATE_MS = 1_577_836_800_000L // 2020-01-01
         private const val DEFAULT_DEVICE_NAME = "Controller"
 

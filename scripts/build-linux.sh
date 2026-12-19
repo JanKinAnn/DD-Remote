@@ -24,7 +24,9 @@ cp "$root/design/ui.css" "$root/controller/core/shell/"; cp "$root/design/logo-c
 (cd "$root/controller/core" &&
   CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -trimpath -ldflags "-s -w" -o "$out/ddremote-core" ./cmd/ddremote-core)
 
+case "$goarch" in amd64) et_arch=x86_64 ;; arm64) et_arch=aarch64 ;; esac
+"$root/scripts/fetch-easytier.sh" "linux-$et_arch" "$out"
 cp "$root/controller/linux/install.sh" "$root/controller/linux/com.ybblab.ddremote.controller.desktop" "$out/"
 cp "$root/design/logo-controller.svg" "$out/com.ybblab.ddremote.controller.svg"
-cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$out/licenses/"
+cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$root/LICENSES/EasyTier-LICENSE.txt" "$root/LICENSES/EasyTier-NOTICE.txt" "$out/licenses/"
 printf 'Built %s\n' "$out"

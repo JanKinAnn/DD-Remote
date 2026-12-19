@@ -16,7 +16,7 @@ android {
         minSdk = 33
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35
-        versionCode = 8
+        versionCode = 9
         // One version for every platform, kept in the repository's VERSION file.
         versionName = rootProject.file("../../VERSION").readText().trim()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -77,7 +77,15 @@ val copyLicenseAssets = tasks.register<Copy>("copyLicenseAssets") {
 android.sourceSets.getByName("main").assets.srcDir(licenseAssets)
 android.sourceSets.getByName("main").java.srcDir(rootProject.file("shared-updates/src/main/java"))
 android.sourceSets.getByName("main").res.srcDir(rootProject.file("shared-updates/src/main/res"))
-tasks.named("preBuild") { dependsOn(copyControllerAssets, copyLicenseAssets) }
+val checkEasyTierLibs = tasks.register("checkEasyTierLibs") {
+    doLast {
+        for (abi in listOf("arm64-v8a", "x86_64")) {
+            val lib = File(rootProject.file("app/src/main/jniLibs/$abi/libeasytier.so").path)
+            if (!lib.isFile || lib.length() == 0L) throw GradleException("Missing EasyTier library: ${lib.path}; run scripts/build-easytier-android.sh")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(copyControllerAssets, copyLicenseAssets, checkEasyTierLibs) }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 

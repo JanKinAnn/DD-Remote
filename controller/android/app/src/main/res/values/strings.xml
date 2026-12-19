@@ -6,6 +6,4 @@
     <string name="app_name">DD-Remote Control</string>
     <string name="start_core_failed">Could not start the network component: %1$s</string>
     <string name="no_webview">DD-Remote needs Android System WebView. Update it from the Play Store, then open DD-Remote again.</string>
-    <string name="unlock_title">Unlock DD-Remote</string>
-    <string name="unlock_subtitle">Unlock the remote screen</string>
 </resources>

@@ -11,18 +11,15 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.Normalizer
 import java.util.Base64
-import java.util.concurrent.CopyOnWriteArraySet
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * Paired controllers must prove knowledge of the access password before gaining access. The stored verifier
- * combines a salted PBKDF2 hash with [seal], a key held in Android Keystore. Failed attempts are serialized,
- * persisted per controller and throttled from the first failure. At [MAX_FAILURES] the caller revokes the pairing.
+ * Stores the access-password verifier and checks it only during first-time pairing.
  *
- * A right password gives a grant: a random value the controller page keeps in memory only, so opening the page again
- * asks again. A grant ends when idle for [GRANT_IDLE_MS], when the password changes, when its device is removed,
- * or when the phone owner disconnects that device. A controller can only request [status] and [unlock].
+ * The verifier combines a salted PBKDF2 hash with [seal], a key held in Android Keystore. Password guesses are
+ * serialized so slow PBKDF2 hashing also bounds CPU use. Failures are throttled per real peer source and globally;
+ * they never remove an already paired device. Paired controllers authenticate afterwards with their device token.
  */
 class AccessLock(
     private val read: () -> String,
@@ -30,38 +27,31 @@ class AccessLock(
     private val seal: (ByteArray) -> ByteArray,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val elapsed: () -> Long,
-    private val random: SecureRandom = SecureRandom(),
-    private val iterations: Int = ITERATIONS,
+    private val onChanged: () -> Unit = {},
 ) {
-    data class Status(val numeric: Boolean, val triesLeft: Int, val retryAfterMs: Long)
-
-    sealed interface Unlock {
-        data class Granted(val grant: String) : Unlock
-        data object Unavailable : Unlock
-        data class Wrong(val triesLeft: Int, val retryAfterMs: Long) : Unlock
-        data class Wait(val triesLeft: Int, val retryAfterMs: Long) : Unlock
-        /** The last allowed try was wrong: the caller removes the device. */
-        data object Removed : Unlock
+    sealed interface PairCheck {
+        /** The password matched. Callers must still re-check their pairing window generation before creating a token. */
+        data object Verified : PairCheck
+        data class Wrong(val retryAfterMs: Long) : PairCheck
+        data class Throttled(val retryAfterMs: Long) : PairCheck
+        data object Unavailable : PairCheck
     }
 
-    private class Grant(val deviceId: String, @Volatile var lastUsedMs: Long)
-    private class Failures(val count: Int, val untilMs: Long)
+    private data class SourceFailures(val count: Int, val blockedUntilMs: Long = 0L)
 
     private var state: JSONObject = runCatching { JSONObject(read()) }.getOrDefault(JSONObject())
-    private var passwordGeneration = 0L
-    // Keep grant lookups lock-free so 600k PBKDF2 in unlock() never stalls hot media/input threads.
-    private val grants = java.util.concurrent.ConcurrentHashMap<String, Grant>()
-    private val unlockLock = Any()
-    private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    @Volatile private var passwordGeneration = 0L
+    private val pairingLock = Any()
+    private val sourceFailures = HashMap<String, SourceFailures>()
+    private var globalFailures = 0
+    private var globalWindowStartedMs = 0L
+    private var globalBlockedUntilMs = 0L
     private val _isSet = MutableStateFlow(state.has(MAC))
 
     /** Whether a password is set, for pages on the phone. */
     val isSet: StateFlow<Boolean> = _isSet.asStateFlow()
 
-    fun addChangeListener(listener: () -> Unit) { listeners.add(listener) }
-    fun removeChangeListener(listener: () -> Unit) { listeners.remove(listener) }
-
-    /** Sets or changes the password, clearing existing grants and failed attempts. */
+    /** Sets or changes the password and clears pairing-attempt throttling; existing paired tokens are untouched. */
     fun set(password: String, initialOnly: Boolean = false) {
         require(problem(password) == null) { "password is too short or too easy to guess" }
         val next = verifier(password, JSONObject())
@@ -69,111 +59,94 @@ class AccessLock(
             check(!initialOnly || !state.has(MAC)) { "access password is already set" }
             passwordGeneration++
             save(next)
-            grants.clear()
+            onChanged()
         }
-        listeners.forEach { it() }
+        synchronized(pairingLock) {
+            sourceFailures.clear()
+            globalFailures = 0
+            globalBlockedUntilMs = 0L
+            globalWindowStartedMs = 0L
+        }
     }
 
     private fun verifier(password: String, next: JSONObject): JSONObject {
-        val salt = ByteArray(16).also(random::nextBytes)
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
         return next.put(SALT, encode(salt))
-            .put(ITER, iterations)
-            .put(MAC, encode(sealed(password, salt, iterations)))
+            .put(ITER, ITERATIONS)
+            .put(MAC, encode(sealed(password, salt, ITERATIONS)))
             .put(NUMERIC, password.all { it in '0'..'9' })
     }
 
-    @Synchronized
-    fun status(deviceId: String): Status {
-        val failures = failures(deviceId)
-        return Status(state.optBoolean(NUMERIC), MAX_FAILURES - failures.count, waitMs(failures))
-    }
+    /**
+     * Checks [password] for a pairing request from [source]. Runs one PBKDF2 check at a time. A request that arrives
+     * while its source or the global budget is cooling down is refused without hashing.
+     */
+    fun verifyForPairing(source: String, password: String): PairCheck = synchronized(pairingLock) {
+        val cleanSource = source.take(128)
+        val (currentState, generation) = synchronized(this) { state to passwordGeneration }
+        if (!currentState.has(MAC)) return PairCheck.Unavailable
 
-    /** One try. Runs one at a time, so the slow hash also limits how fast anyone can guess. */
-    fun unlock(deviceId: String, password: String): Unlock = synchronized(unlockLock) {
-        val (currentState, generation, before) = synchronized(this) {
-            Triple(state, passwordGeneration, failures(deviceId))
+        val wall = wallClock()
+        val mono = elapsed()
+        expireOldThrottle(wall, mono)
+        if (globalBlockedUntilMs > mono) {
+            return PairCheck.Throttled((globalBlockedUntilMs - mono).coerceAtMost(MAX_RETRY_AFTER_MS))
         }
-        if (!currentState.has(MAC)) return Unlock.Unavailable
-        if (before.count >= MAX_FAILURES) return Unlock.Removed
-        waitMs(before).takeIf { it > 0 }?.let { return Unlock.Wait(MAX_FAILURES - before.count, it) }
+        val sourceWait = (sourceFailures[cleanSource]?.blockedUntilMs ?: 0L) - wall
+        if (sourceWait > 0L) {
+            return PairCheck.Throttled(sourceWait.coerceAtMost(MAX_RETRY_AFTER_MS))
+        }
+
+        if (mono - globalWindowStartedMs >= GLOBAL_WINDOW_MS) {
+            globalWindowStartedMs = mono
+            globalFailures = 0
+        }
         val ok = password.codePointCount(0, password.length) <= MAX_LENGTH && matches(currentState, password)
         synchronized(this) {
-            if (!state.has(MAC)) return Unlock.Unavailable
-            // Never grant access using a password hash that was superseded while PBKDF2 was running.
-            if (passwordGeneration != generation) {
-                val currentFailures = failures(deviceId)
-                return Unlock.Wrong(MAX_FAILURES - currentFailures.count, waitMs(currentFailures))
-            }
+            if (!state.has(MAC)) return PairCheck.Unavailable
+            if (passwordGeneration != generation) return PairCheck.Unavailable
             if (ok) {
-                if (state.getInt(ITER) < iterations) {
+                if (state.optInt(ITER) < ITERATIONS) {
                     val next = verifier(password, JSONObject(state.toString()))
-                    next.optJSONObject(FAILS)?.remove(deviceId)
                     save(next)
-                } else setFailures(deviceId, null)
-                val now = elapsed()
-                // Sweep expired grants and cap active grants per device so memory stays bounded.
-                grants.entries.removeIf { now - it.value.lastUsedMs > GRANT_IDLE_MS }
-                val forDevice = grants.entries.filter { it.value.deviceId == deviceId }.sortedBy { it.value.lastUsedMs }
-                if (forDevice.size >= MAX_GRANTS_PER_DEVICE) {
-                    forDevice.take(forDevice.size - MAX_GRANTS_PER_DEVICE + 1).forEach { grants.remove(it.key) }
                 }
-                val grant = encode(ByteArray(32).also(random::nextBytes))
-                grants[hash(grant)] = Grant(deviceId, now)
-                return Unlock.Granted(grant)
+                sourceFailures.remove(cleanSource)
+                return PairCheck.Verified
             }
-            val count = before.count + 1
-            if (count >= MAX_FAILURES) {
-                setFailures(deviceId, Failures(count, 0))
-                grants.values.removeIf { it.deviceId == deviceId }
-                return Unlock.Removed
-            }
-            val after = Failures(count, wallClock() + delayAfter(count))
-            setFailures(deviceId, after)
-            return Unlock.Wrong(MAX_FAILURES - count, waitMs(after))
         }
-    }
 
-    /** Checks whether [grant] is active for [deviceId] and refreshes its idle timer. */
-    fun allows(deviceId: String, grant: String?): Boolean = check(deviceId, grant, refresh = true)
-
-    /** Checks whether [grant] is still active for [deviceId] WITHOUT refreshing the idle timer (for background polls/pings). */
-    fun isActive(deviceId: String, grant: String?): Boolean = check(deviceId, grant, refresh = false)
-
-    /** Keeps an active, non-expired grant fresh on real user activity; never revives an expired grant. */
-    fun touch(deviceId: String, grant: String?): Boolean = check(deviceId, grant, refresh = true)
-
-    private fun check(deviceId: String, grant: String?, refresh: Boolean): Boolean {
-        if (!_isSet.value) return false
-        if (grant.isNullOrEmpty() || grant.length > 64) return false
-        val key = hash(grant)
-        val entry = grants[key] ?: return false
-        val now = elapsed()
-        if (entry.deviceId != deviceId || now - entry.lastUsedMs > GRANT_IDLE_MS) {
-            if (now - entry.lastUsedMs > GRANT_IDLE_MS) grants.remove(key, entry)
-            return false
+        globalFailures++
+        if (globalFailures >= GLOBAL_MAX_FAILURES) {
+            globalBlockedUntilMs = mono + GLOBAL_COOLDOWN_MS
+            globalFailures = 0
+            return PairCheck.Throttled(GLOBAL_COOLDOWN_MS)
         }
-        if (refresh) entry.lastUsedMs = now
-        return true
+        val count = (sourceFailures[cleanSource]?.count ?: 0) + 1
+        val wait = delayAfter(count)
+        sourceFailures[cleanSource] = SourceFailures(count, wall + wait)
+        return PairCheck.Wrong(wait.coerceAtMost(MAX_RETRY_AFTER_MS))
     }
 
-    /** A device was removed: its grants and its count of wrong tries go with it. [deviceId] null means every device. */
+    /** Goes up whenever the password changes, invalidating probes and in-flight pairing checks. */
+    fun passwordVersion(): Long = passwordGeneration
+
+    /** Clears expired blocks and failed counters when a fresh window opens after a cooldown. */
     @Synchronized
-    fun forget(deviceId: String?) {
-        if (deviceId == null) {
-            grants.clear()
-            if (state.has(FAILS)) save(JSONObject(state.toString()).apply { remove(FAILS) })
-        } else forgetLocked(deviceId)
+    fun onPairingWindowOpened() {
+        val wall = wallClock()
+        val mono = elapsed()
+        expireOldThrottle(wall, mono)
+        // A new UI window after all blocks have expired starts with a clean per-source budget. Active blocks remain.
+        sourceFailures.entries.removeIf { it.value.blockedUntilMs <= wall && globalBlockedUntilMs <= mono }
     }
 
-    private fun forgetLocked(deviceId: String) {
-        endGrants(deviceId)
-        setFailures(deviceId, null)
-    }
-
-    /** Ends live authorization while retaining pairing and the count of failed password attempts. */
-    @Synchronized
-    fun endGrants(deviceId: String) {
-        grants.values.removeAll { it.deviceId == deviceId }
+    private fun expireOldThrottle(wall: Long, mono: Long) {
+        sourceFailures.entries.removeIf { it.value.blockedUntilMs > 0L && it.value.blockedUntilMs <= wall && it.value.count >= SOURCE_BACKOFF_START }
+        if (globalBlockedUntilMs > 0L && globalBlockedUntilMs <= mono) {
+            globalBlockedUntilMs = 0L
+            globalFailures = 0
+            globalWindowStartedMs = mono
+        }
     }
 
     private fun matches(currentState: JSONObject, password: String): Boolean {
@@ -199,23 +172,6 @@ class AccessLock(
         }
     }
 
-    private fun failures(deviceId: String): Failures {
-        val entry = state.optJSONObject(FAILS)?.optJSONObject(deviceId) ?: return Failures(0, 0)
-        return Failures(entry.optInt("n").coerceIn(0, MAX_FAILURES), entry.optLong("until"))
-    }
-
-    private fun setFailures(deviceId: String, failures: Failures?) {
-        if (failures == null && state.optJSONObject(FAILS)?.has(deviceId) != true) return
-        val next = JSONObject(state.toString())
-        val all = next.optJSONObject(FAILS) ?: JSONObject()
-        if (failures == null) all.remove(deviceId)
-        else all.put(deviceId, JSONObject().put("n", failures.count).put("until", failures.untilMs))
-        save(next.put(FAILS, all))
-    }
-
-    // A clock moved back cannot stretch a wait past the longest one.
-    private fun waitMs(failures: Failures): Long = (failures.untilMs - wallClock()).coerceIn(0, MAX_DELAY_MS)
-
     private fun save(next: JSONObject) {
         write(next.toString())
         state = next
@@ -228,17 +184,16 @@ class AccessLock(
     companion object {
         const val MIN_LENGTH = 6
         const val MAX_LENGTH = 64
-        /** Wrong tries in a row before a device is removed. */
-        const val MAX_FAILURES = 5
-        const val GRANT_IDLE_MS = 30 * 60_000L
         const val ITERATIONS = 600_000
-        private const val MAX_GRANTS_PER_DEVICE = 8
-        private const val MAX_DELAY_MS = 10 * 60_000L
+        private const val SOURCE_BACKOFF_START = 5
+        private const val GLOBAL_MAX_FAILURES = 20
+        private const val GLOBAL_WINDOW_MS = 5 * 60_000L
+        private const val GLOBAL_COOLDOWN_MS = 2 * 60_000L
+        private const val MAX_RETRY_AFTER_MS = 10 * 60_000L
         private const val SALT = "salt"
         private const val ITER = "iter"
         private const val MAC = "mac"
         private const val NUMERIC = "numeric"
-        private const val FAILS = "fails"
 
         /** What is wrong with [password] as a new access password, or null when it can be used. */
         fun problem(password: String): Problem? {
@@ -280,17 +235,16 @@ class AccessLock(
             "trustno1", "shadow", "master", "michael", "jennifer", "starwars", "whatever", "changeme",
         )
 
-        /** The wait after the [count]th wrong try in a row. */
+        /** Wait after the [count]th consecutive wrong password from one source. */
         fun delayAfter(count: Int): Long = when {
-            count == 1 -> 10_000L
-            count == 2 -> 30_000L
-            count == 3 -> 2 * 60_000L
-            else -> MAX_DELAY_MS
+            count < SOURCE_BACKOFF_START -> 0L
+            count == 5 -> 10_000L
+            count == 6 -> 30_000L
+            count == 7 -> 2 * 60_000L
+            else -> MAX_RETRY_AFTER_MS
         }
 
         private fun encode(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         private fun decode(text: String) = Base64.getUrlDecoder().decode(text)
-        private fun hash(value: String): String =
-            MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 }

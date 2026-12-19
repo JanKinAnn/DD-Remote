@@ -519,6 +519,7 @@ public final class EngineMain {
                 result.put("interactive", info.getBoolean("interactive"));
                 result.put("activityCount", info.getInt("activityCount"));
                 result.put("topComponent", info.getString("topComponent"));
+                result.put("orientationHint", info.getString("orientationHint", "unknown"));
                 result.put("leakedToDefaultDisplay", info.getBoolean("leakedToDefaultDisplay"));
                 result.put("frameAt", info.getLong("frameAtMs"));
                 result.put("width", controller.getWidth()).put("height", controller.getHeight())
@@ -616,6 +617,7 @@ public final class EngineMain {
                     Bundle info = controller.inspect();
                     result.put("leakedToDefaultDisplay", info.getBoolean("leakedToDefaultDisplay"));
                     result.put("topComponent", info.getString("topComponent"));
+                    result.put("orientationHint", info.getString("orientationHint", "unknown"));
                 }
                 return new Reply(result, null);
             }

@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
                         onBack = pop,
                         onOpenAccess = { push("access") },
                         onOpenNetwork = { push("network") },
+                        onOpenEasyTier = { push("easytier") },
                         onOpenApps = { push("apps") },
                         onOpenPassword = { push("password") },
                         onOpenLanguage = { push("language") },
@@ -161,6 +162,7 @@ class MainActivity : ComponentActivity() {
                         availableVersion = updateState.release?.version,
                     )
                     top == "language" -> LanguageScreen(onBack = pop)
+                    top == "easytier" -> EasyTierScreen(app, onBack = pop)
                     top == "network" -> NetworkScreen(app, onBack = pop)
                     top == "about" -> AboutScreen(
                         app, updates,

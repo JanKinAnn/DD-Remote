@@ -20,7 +20,10 @@ func TestDialLanEndpointRejectsInvalidAddress(t *testing.T) {
 		return nil, errDialStub
 	}
 	for _, address := range []string{
-		"192.168.1.23:47821",
+		"192.168.1.23:0",
+		"192.168.1.23:65536",
+		"192.168.1.23",
+		"127.0.0.1:47820",
 		"8.8.8.8:47820",
 		"[fd00::1]:47820",
 		"not-an-address",
@@ -31,6 +34,26 @@ func TestDialLanEndpointRejectsInvalidAddress(t *testing.T) {
 	}
 	if routed != 0 {
 		t.Fatalf("invalid addresses reached the routed dialer %d times", routed)
+	}
+}
+
+func TestDialLanEndpointAcceptsDynamicLocalPort(t *testing.T) {
+	networks := []lanNetwork{{prefix: netip.MustParsePrefix("192.168.1.10/24")}}
+	directCalls := 0
+	directDial := func(_ context.Context, _ net.TCPAddr, address string) (net.Conn, error) {
+		directCalls++
+		if address != "192.168.1.23:47821" {
+			t.Fatalf("direct dial address = %s, want 192.168.1.23:47821", address)
+		}
+		return nil, errDialStub
+	}
+	routedDial := func(context.Context, string) (net.Conn, error) {
+		t.Fatal("unexpected routed fallback")
+		return nil, errDialStub
+	}
+	_, err := dialLanEndpoint(context.Background(), networks, "192.168.1.23:47821", directDial, routedDial)
+	if !errors.Is(err, errDialStub) || directCalls != 1 {
+		t.Fatalf("dynamic port: err=%v direct=%d", err, directCalls)
 	}
 }
 

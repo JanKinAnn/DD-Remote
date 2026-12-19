@@ -23,7 +23,11 @@ cp "$root/controller/macos/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 cp -R "$root/controller/macos/en.lproj" "$root/controller/macos/zh-Hans.lproj" "$app/Contents/Resources/"
 # Licences for what the app ships.
 mkdir -p "$app/Contents/Resources/licenses"
-cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$app/Contents/Resources/licenses/"
+cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$root/LICENSES/EasyTier-LICENSE.txt" "$root/LICENSES/EasyTier-NOTICE.txt" "$app/Contents/Resources/licenses/"
+"$root/scripts/fetch-easytier.sh" macos-arm64 "$tmp/et-arm64"
+"$root/scripts/fetch-easytier.sh" macos-x86_64 "$tmp/et-x86_64"
+lipo -create "$tmp/et-arm64/easytier-core" "$tmp/et-x86_64/easytier-core" -output "$app/Contents/MacOS/easytier-core"
+chmod 755 "$app/Contents/MacOS/easytier-core"
 minimum=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist")
 for arch in arm64 x86_64; do
   xcrun --sdk macosx swiftc -target "$arch-apple-macos$minimum" -swift-version 5 -O \
@@ -40,16 +44,19 @@ lipo -create "$tmp/arm64" "$tmp/amd64" -output "$app/Contents/MacOS/ddremote-cor
 identity=${DDREMOTE_MACOS_IDENTITY:--}
 case "$identity" in
   -)
+    codesign --force --sign - "$app/Contents/MacOS/easytier-core" >/dev/null
     codesign --force --sign - "$app/Contents/MacOS/ddremote-core" >/dev/null
     codesign --force --sign - --entitlements "$root/controller/macos/Camera.entitlements" "$app" >/dev/null
     ;;
   ybblab)
     : "${DDREMOTE_DESKTOP_SELF_SIGNED_CERT:?Set the ybblab signing certificate}"
+    codesign --force --options runtime --timestamp=none --sign "$identity" "$app/Contents/MacOS/easytier-core"
     codesign --force --options runtime --timestamp=none --sign "$identity" "$app/Contents/MacOS/ddremote-core"
     codesign --force --options runtime --timestamp=none --sign "$identity" --entitlements "$root/controller/macos/Camera.entitlements" "$app"
     codesign --verify --deep --strict "$app"
     ;;
   "Developer ID Application:"*)
+    codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/easytier-core"
     codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/ddremote-core"
     codesign --force --options runtime --timestamp --sign "$identity" --entitlements "$root/controller/macos/Camera.entitlements" "$app"
     codesign --verify --deep --strict "$app"

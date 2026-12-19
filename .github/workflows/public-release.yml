@@ -259,13 +259,17 @@ jobs:
         run: |
           cd "dist/$VERSION"
           shasum -a 256 -c SHA256SUMS
-          jq -e '.assets | length == 7' release.json
-          for suffix in android.apk macos-universal.dmg windows-x64.exe linux-x86_64.tar.gz linux-aarch64.tar.gz ios.ipa; do
-            asset="DD-Remote-Controller-$VERSION-$suffix"
-            test -s "$asset"
-            jq -e --arg name "$asset" '.assets[$name] != null' release.json
-          done
-          jq -e --arg name "DD-Remote-Host-$VERSION-android.apk" '.assets[$name] != null' release.json
+          expected=$(printf '%s\n' \
+            "DD-Remote-Controller-$VERSION-android.apk" \
+            "DD-Remote-Controller-$VERSION-macos-universal.dmg" \
+            "DD-Remote-Controller-$VERSION-windows-x64.exe" \
+            "DD-Remote-Controller-$VERSION-linux-x86_64.tar.gz" \
+            "DD-Remote-Controller-$VERSION-linux-aarch64.tar.gz" \
+            "DD-Remote-Host-$VERSION-android.apk" | sort)
+          actual=$(jq -r '.assets | keys[]' release.json | sort)
+          test "$actual" = "$expected" || { echo "release.json does not match the non-iOS asset list"; diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual") || true; exit 1; }
+          for asset in $expected; do test -s "$asset"; done
+          test ! -e "DD-Remote-Controller-$VERSION-ios.ipa"
       - name: Upload packages for verification
         if: ${{ success() && inputs.build_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -212,7 +212,7 @@ func (ps *proxySet) checkPresence(ctx context.Context, ip string) presenceResult
 	if token == "" {
 		return presenceUnpaired
 	}
-	result := ps.awaitPresence(ctx, ip, pin, token)
+	result := ps.awaitPresence(ctx, ip, ps.portFor(ip), pin, token)
 	if ps.pinFor(ip) != pin || ps.tokens.get(pin) != token {
 		return presenceUnconfirmed
 	}
@@ -221,9 +221,9 @@ func (ps *proxySet) checkPresence(ctx context.Context, ip string) presenceResult
 
 // An unavailable route can fail immediately while the phone or the local network is still waking up.
 // Retry transient errors within the caller's deadline. An authorization or key failure is conclusive.
-func (ps *proxySet) awaitPresence(ctx context.Context, ip, pin, token string) presenceResult {
+func (ps *proxySet) awaitPresence(ctx context.Context, ip string, port int, pin, token string) presenceResult {
 	for ctx.Err() == nil {
-		if result := ps.probePresence(ctx, ip, pin, token); result != presenceUnconfirmed {
+		if result := ps.probePresence(ctx, ip, port, pin, token); result != presenceUnconfirmed {
 			return result
 		}
 		sleepCtx(ctx, 750*time.Millisecond)
@@ -231,11 +231,15 @@ func (ps *proxySet) awaitPresence(ctx context.Context, ip, pin, token string) pr
 	return presenceUnconfirmed
 }
 
-func (ps *proxySet) probePresence(ctx context.Context, ip, pin, token string) presenceResult {
-	addr, target, err := phoneTarget(ip)
-	if err != nil {
+func (ps *proxySet) probePresence(ctx context.Context, ip string, port int, pin, token string) presenceResult {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || !phoneEndpoint(addr) || !validPort(port) {
 		return presenceRejected
 	}
+	if tsaddr.IsTailscaleIP(addr) || accountlessPrefix.Contains(addr) {
+		port = defaultPhonePort
+	}
+	target := makePhoneTarget(addr, port)
 	target.Path = "/api/presence"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {

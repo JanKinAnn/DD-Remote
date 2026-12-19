@@ -113,6 +113,10 @@
     <string name="ui_code_left">%1$d:%2$02d 后失效 · 只能用一次</string>
     <string name="ui_code_expired">已失效。</string>
     <string name="ui_new_code">换一个</string>
+    <string name="ui_trusted_env_title">可信环境内免访问密码配对</string>
+    <string name="ui_trusted_env_desc">开启后，已知本机完整密钥指纹的新控制端在开放的 5 分钟配对窗口内无需输入访问密码。应用不会自动判断网络是否可信，请仅在可信网络中自行开启。</string>
+    <string name="ui_trusted_env_warning">当前访问密码配对被跳过：在配对窗口开放期间，任何能访问到本机且密钥指纹匹配的控制端都可免密码配对。</string>
+    <string name="ui_network_lan_endpoint_hint">当前 Wi‑Fi 地址和端口，供同一网络中的控制端连接。</string>
     <string name="ui_copy_code">复制配对码</string>
     <string name="ui_code_copied">已复制配对码</string>
     <string name="ui_add_waiting">等待控制端配对…</string>
@@ -130,6 +134,7 @@
     <string name="ui_via_code">输入配对码</string>
     <string name="ui_via_link">配对链接</string>
     <string name="ui_via_qr">扫描二维码</string>
+    <string name="ui_via_ip">输入 IP 地址</string>
     <string name="ui_paired_at">配对时间</string>
     <string name="ui_last_connected">最近连接</string>
     <string name="ui_routes_used">用过的线路</string>
@@ -267,20 +272,20 @@
     <string name="ui_password_on">必需</string>
     <string name="ui_password_pending">待设置</string>
     <string name="ui_password_change">更改密码</string>
-    <string name="ui_password_note">已配对的控制端须输入访问密码，才能访问 Android 设备。更改访问密码前须验证身份。已有系统锁屏凭据的设备，首次设置时也要验证。</string>
-    <string name="ui_password_rules_title">防暴力试探保护</string>
-    <string name="ui_password_rule_wait">每次输错后都需等待</string>
-    <string name="ui_password_rule_wait_desc">等待时间依次为 10 秒、30 秒、2 分钟和 10 分钟。</string>
-    <string name="ui_password_rule_remove">连续输错 5 次</string>
-    <string name="ui_password_rule_remove_desc">那台设备会被移除，要用这台 Android 设备上的新配对码重新配对。</string>
+    <string name="ui_password_note">访问密码只在新控制端首次配对时校验。配对完成后，控制端凭已保存的设备凭据直接连接。更改访问密码不会移除已有设备；如需移除，请在设备页使用「撤销全部设备」。</string>
+    <string name="ui_password_rules_title">防猜保护</string>
+    <string name="ui_password_rule_wait">连续输错后逐步等待</string>
+    <string name="ui_password_rule_wait_desc">同一来源连续输错 5 次后，等待时间依次为 10 秒、30 秒、2 分钟和 10 分钟。</string>
+    <string name="ui_password_rule_remove">连续多次输错</string>
+    <string name="ui_password_rule_remove_desc">配对会被暂时拒绝，不会删除已经配对成功的设备。</string>
     <string name="ui_password_rule_alert">每输错一次</string>
     <string name="ui_password_rule_alert_desc">DD远程 会写入连接记录并发送安全提醒。</string>
-    <string name="ui_password_forgot">忘记密码时，可在此通过锁屏凭据或生物识别验证后更改。</string>
+    <string name="ui_password_forgot">你可以随时在这里设置新密码；新密码只影响之后的配对。</string>
     <string name="ui_password_new_title">设置访问密码</string>
     <string name="ui_password_change_title">输入新的访问密码</string>
     <string name="ui_password_field">密码</string>
     <string name="ui_password_again">再输一次</string>
-    <string name="ui_password_hint">至少 6 位，支持数字、字母和符号；请避免过于简单的组合，且不要与锁屏密码相同。</string>
+    <string name="ui_password_hint">至少 6 位，支持数字、字母和符号；请避免过于简单的组合。</string>
     <string name="ui_password_length">请输入 6–64 个字符。</string>
     <string name="ui_password_simple">这个密码太容易被猜到，换一个吧。</string>
     <string name="ui_password_mismatch">两次输入的不一样。</string>
@@ -342,7 +347,7 @@
     <string name="ui_privacy_s4_title">存在这台 Android 设备上的内容</string>
     <string name="ui_privacy_s4">配对设备、连接记录和无线调试密钥保存在本机。访问密码的校验值保存在 Android 凭据加密存储中，由 Android Keystore 密钥保护。DD远程 不保存密码原文，也不备份这些数据。</string>
     <string name="ui_privacy_s5_title">用到的权限</string>
-    <string name="ui_privacy_s5">网络：让你的设备连上 Android 设备。通知：远程控制开启期间必须允许，用来显示远程控制状态、安全提醒，以及虚拟屏幕上每次使用相机、麦克风或位置信息；关闭通知会停止远程控制。应用活动：只用来发现上述使用，从不读取应用录下的内容。生物识别：更改访问密码前确认是你本人。开机启动：使用 Root 时，Android 设备重启后恢复远程控制。Shell 身份只用来创建虚拟屏幕、编码画面和传递操作。安装应用：让 Android 在安装下载好的更新包前征求你的确认。</string>
+    <string name="ui_privacy_s5">网络：让你的设备连上 Android 设备。通知：远程控制开启期间必须允许，用来显示远程控制状态、安全提醒，以及虚拟屏幕上每次使用相机、麦克风或位置信息；关闭通知会停止远程控制。应用活动：只用来发现上述使用，从不读取应用录下的内容。开机启动：使用 Root 时，Android 设备重启后恢复远程控制。Shell 身份只用来创建虚拟屏幕、编码画面和传递操作。安装应用：让 Android 在安装下载好的更新包前征求你的确认。</string>
 
     <!-- Security, master switch, key verification & extended timeline -->
     <string name="ui_stop_remote">停止远程控制</string>
@@ -467,8 +472,13 @@
     <string name="ui_pair_lan_desc">两台设备连着同一 Wi‑Fi 时使用。</string>
     <string name="ui_pair_show_qr">二维码</string>
     <string name="ui_pair_show_code">配对码</string>
-    <string name="ui_pair_qr_instruction">在控制端选同一种连接方式，再点「扫描二维码」。</string>
-    <string name="ui_pair_code_instruction">在控制端输入 6 位配对码。出现核对提示时，确认两端的安全校验码一致。</string>
+    <string name="ui_pair_qr_instruction">在控制端扫描这个二维码，或输入上方显示的 IP 地址和端口，并核对完整密钥指纹。</string>
+    <string name="ui_pair_address_label">地址和端口</string>
+    <string name="ui_pair_pin_label">完整密钥指纹（请在控制端核对）</string>
+    <string name="ui_pair_address_copied">地址已复制</string>
+    <string name="ui_pair_copy_address">复制地址</string>
+    <string name="ui_pair_new_window">重新开启 5 分钟配对</string>
+    <string name="ui_pair_code_instruction">在控制端输入上方显示的 IP 地址、端口和访问密码，核对完整密钥指纹后配对。</string>
     <string name="ui_lan_pair_hint">添加附近的设备时，需要开启局域网连接。</string>
     <string name="ui_lan_pair_network">暂时无法开启局域网连接。请让这台 Android 设备连上 Wi‑Fi 后再试。</string>
     <string name="ui_lan_pair_enable">开启局域网连接</string>
@@ -507,10 +517,10 @@
     <string name="ui_setup_tailcat_relay">无法直连时继续走加密中继，画面流畅度可能受限。</string>
     <string name="ui_settings_tailcat_label">免登录</string>
     <string name="ui_settings_tailcat_note">在「添加设备」中生成一次性 Tailcat 邀请，无需账号即可跨网配对。</string>
-    <string name="ui_setup_password_desc">已配对设备用这个密码解锁。</string>
+    <string name="ui_setup_password_desc">只在新控制端首次配对时校验。</string>
     <string name="ui_setup_password_save">保存并继续</string>
-    <string name="ui_setup_password_owner">保存时需验证机主身份。</string>
-    <string name="ui_setup_password_protection">连续 5 次输错后需要重新配对。</string>
+    <string name="ui_setup_password_owner"></string>
+    <string name="ui_setup_password_protection">输错密码会被限流，不会删除已经配对的设备。</string>
     <string name="ui_setup_notification_preview">DD远程正在运行</string>
     <string name="ui_setup_optional">可选设置</string>
     <string name="ui_setup_apps_desc">选择可远程打开的应用。</string>
@@ -521,4 +531,30 @@
     <string name="ui_setup_tailcat_short">通过 Tailcat 跨网配对和连接。</string>
     <string name="ui_setup_password_min">6–64 个字符。</string>
     <string name="ui_setup_password_guard">失败保护</string>
+
+    <string name="ui_easytier_title">EasyTier 组网</string>
+    <string name="ui_easytier_desc">局域网直连失败后，通过 EasyTier 网络访问本机</string>
+    <string name="ui_easytier_enable">启用 EasyTier</string>
+    <string name="ui_easytier_hint">不创建 TUN。自动多线程，开启 KCP 代理、QUIC 代理和私有模式。每次连接先尝试局域网直连，失败再回退 EasyTier；两端只需一端开启 EasyTier，通过节点或服务器即可互通。网络名称和密钥需与控制端一致。</string>
+    <string name="ui_easytier_name">网络名称</string>
+    <string name="ui_easytier_secret">网络密钥</string>
+    <string name="ui_easytier_secret_keep">网络密钥（留空保留已保存密钥）</string>
+    <string name="ui_easytier_peers">节点 / 服务器（每行一个，默认端口 11010）</string>
+    <string name="ui_easytier_save">保存并应用</string>
+    <string name="ui_easytier_saved">已保存</string>
+    <string name="ui_easytier_status_title">状态</string>
+    <string name="ui_easytier_status_hint">EasyTier 运行时会发布当前 Wi‑Fi 地址的 /32 子网路由。</string>
+    <string name="ui_easytier_status_stopped">已停止</string>
+    <string name="ui_easytier_status_starting">启动中</string>
+    <string name="ui_easytier_status_running">运行中</string>
+    <string name="ui_easytier_status_error">启动失败</string>
+    <string name="ui_easytier_status_unavailable">EasyTier 组件不可用</string>
+    <string name="ui_easytier_linked">发布的本地子网</string>
+    <string name="ui_easytier_error_name">请输入网络名称（最多 64 个字符）。</string>
+    <string name="ui_easytier_error_secret">请输入网络密钥（最多 128 个字符）。</string>
+    <string name="ui_easytier_error_peers">请输入 1 到 16 个有效的节点或服务器。</string>
+    <string name="ui_easytier_error_missing">当前安装包不包含 EasyTier 组件。</string>
+    <string name="ui_easytier_error_wifi">请连接 Wi‑Fi 后再发布本地地址。</string>
+    <string name="ui_easytier_error_exited">EasyTier 进程已退出，请检查网络设置后重新保存。</string>
+    <string name="ui_easytier_error_start">无法启动 EasyTier。</string>
 </resources>

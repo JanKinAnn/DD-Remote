@@ -24,7 +24,7 @@ func (ps *proxySet) endpoint(address string) string {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.target.Hostname()
+	return p.target.Host
 }
 
 func (ps *proxySet) reroute(ctx context.Context, address string) (string, bool) {
@@ -41,14 +41,19 @@ func (ps *proxySet) reroute(ctx context.Context, address string) (string, bool) 
 	}
 	defer p.routeMu.Unlock()
 	p.mu.Lock()
-	current := p.target.Hostname()
+	currentIP := p.target.Hostname()
+	currentPort := 0
+	if endpoint, err := netip.ParseAddrPort(p.target.Host); err == nil {
+		currentIP = endpoint.Addr().String()
+		currentPort = int(endpoint.Port())
+	}
 	p.mu.Unlock()
-	target := ps.findRoute(ctx, anchor, current, expected, false)
+	target := ps.findRoute(ctx, anchor, currentIP, currentPort, expected, false)
 	if target != nil {
 		return ps.setRoute(anchor, p, target)
 	}
 	if accountlessPrefix.Contains(anchor) {
-		_, target, err := phoneTarget(address)
+		_, target, err := ps.targetFor(address, 0)
 		if err == nil {
 			return ps.setRoute(anchor, p, target)
 		}
@@ -56,12 +61,14 @@ func (ps *proxySet) reroute(ctx context.Context, address string) (string, bool) 
 	return "", false
 }
 
-// A viewer is opened only after a reachable endpoint has proved the phone's identity.
-func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, expected string, connecting bool) *url.URL {
+// A viewer is opened only after a reachable endpoint has proved the phone's identity. hintPort is an
+// explicit LAN port supplied by /api/connect; when zero the stored paired port (or 47820) is used.
+func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current string, hintPort int, expected string, connecting bool) *url.URL {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	allPins := ps.allPins()
 	pins := make(map[string]string)
-	for _, entry := range ps.allPins() {
+	for _, entry := range allPins {
 		pins[entry.IP] = entry.Pin
 	}
 
@@ -117,7 +124,12 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 		ok    bool
 	}
 	results := make(chan probeResult, len(phones))
-	var targets []*url.URL
+	type candidate struct {
+		target *url.URL
+		ip     string
+		port   int
+	}
+	var targets []candidate
 	var token string
 	if connecting && ps.tokens != nil {
 		token = ps.tokens.get(expected)
@@ -132,13 +144,30 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 		if known := pins[phone.IP]; known != "" && known != expected {
 			continue
 		}
-		_, target, err := phoneTarget(phone.IP)
-		if err != nil {
+		addr, err := netip.ParseAddr(phone.IP)
+		if err != nil || addr.Zone() != "" || !phoneEndpoint(addr) {
 			continue
 		}
+		port := defaultPhonePort
+		if lanAddress(addr) {
+			switch {
+			case phone.IP == anchor.String() && hintPort != 0:
+				port = hintPort
+			case pins[phone.IP] != "":
+				port = ps.portFor(phone.IP)
+			case validPort(phone.Port):
+				port = phone.Port
+			default:
+				port = ps.portFor(phone.IP)
+			}
+		}
+		if !validPort(port) {
+			continue
+		}
+		target := makePhoneTarget(addr, port)
 		idx := len(targets)
-		targets = append(targets, target)
-		go func(i int, ip string) {
+		targets = append(targets, candidate{target: target, ip: phone.IP, port: port})
+		go func(i int, ip string, port int) {
 			// Allow dialLan's 3s wake window to finish for a locked phone on Wi-Fi; any faster route still wins after the 400ms grace period.
 			timeout := 3500 * time.Millisecond
 			if connecting {
@@ -147,7 +176,7 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 			pctx, pcancel := context.WithTimeout(ctx, timeout)
 			defer pcancel()
 			if token != "" {
-				answer := ps.awaitPresence(pctx, ip, expected, token)
+				answer := ps.awaitPresence(pctx, ip, port, expected, token)
 				if answer == presenceConfirmed && ctx.Err() == nil && ps.pinFor(ip) == expected && ps.tokens.get(expected) == token {
 					ps.hub.markPresent(ip)
 				}
@@ -155,9 +184,9 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 				results <- probeResult{index: i, ok: answer == presenceConfirmed || answer == presenceUnpaired}
 				return
 			}
-			pin, err := ps.probeKey(pctx, ip)
+			pin, err := ps.probeKeyAt(pctx, ip, port)
 			results <- probeResult{index: i, ok: err == nil && pin == expected}
-		}(idx, phone.IP)
+		}(idx, phone.IP, port)
 		if len(targets) == 12 {
 			break
 		}
@@ -186,7 +215,7 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 				}
 			}
 			if !higherPending {
-				return targets[bestOK]
+				return targets[bestOK].target
 			}
 			if graceTimer == nil {
 				graceTimer = time.NewTimer(400 * time.Millisecond)
@@ -198,7 +227,7 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 			return nil
 		case <-grace:
 			if bestOK >= 0 {
-				return targets[bestOK]
+				return targets[bestOK].target
 			}
 		case r := <-results:
 			remaining--
@@ -209,7 +238,7 @@ func (ps *proxySet) findRoute(ctx context.Context, anchor netip.Addr, current, e
 		}
 	}
 	if bestOK >= 0 {
-		return targets[bestOK]
+		return targets[bestOK].target
 	}
 	return nil
 }
@@ -228,5 +257,12 @@ func (ps *proxySet) setRoute(anchor netip.Addr, p *proxy, target *url.URL) (stri
 	if changed {
 		p.transport.CloseIdleConnections()
 	}
-	return target.Hostname(), changed
+	if endpoint, err := netip.ParseAddrPort(target.Host); err == nil {
+		ip := endpoint.Addr().String()
+		port := int(endpoint.Port())
+		if lanAddress(endpoint.Addr()) && validPort(port) && ps.pinFor(ip) != "" && ps.portFor(ip) != port {
+			_ = ps.updateStoredPort(ip, port)
+		}
+	}
+	return target.Host, changed
 }

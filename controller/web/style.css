@@ -587,3 +587,8 @@ button{cursor:pointer}
 .link-cancel{position:absolute;bottom:18px}
 
 @keyframes pop-up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Android immersive landscape: the remote picture takes the whole screen above the gesture area. */
+html.immersive-landscape #navbar{display:none}
+html.immersive-landscape .workspace{--bar:0px}
+html.immersive-landscape .stage{padding-bottom:env(safe-area-inset-bottom,0px)}

@@ -8,7 +8,9 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -36,9 +38,6 @@ import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -83,6 +82,10 @@ class MainActivity : AppCompatActivity() {
     private var publishedEdgeToEdge = false
     private var safeArea = IntArray(4) { -1 }
     private var statusBarRevision = 0L
+    private var autoOrientationActive = false
+    private var landscapeImmersive = false
+    private var savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var savedSystemBarsVisible = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,6 +107,18 @@ class MainActivity : AppCompatActivity() {
         }
         frame = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(frame)
+        if (savedInstanceState != null && savedInstanceState.getBoolean("dd_auto_orientation_active", false)) {
+            autoOrientationActive = true
+            landscapeImmersive = savedInstanceState.getBoolean("dd_landscape_immersive", false)
+            savedOrientation = savedInstanceState.getInt("dd_saved_orientation", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+            savedSystemBarsVisible = savedInstanceState.getBoolean("dd_saved_bars_visible", true)
+            if (landscapeImmersive) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                setSystemBarsHidden(true)
+            } else {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -151,6 +166,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (fullScreenView != null) { web.webChromeClient?.onHideCustomView(); return }
+                if (landscapeImmersive) { restoreAutoOrientation(); return }
                 web.evaluateJavascript("window.ddBack ? window.ddBack() : false") { handled ->
                     if (isDestroyed || isFinishing) return@evaluateJavascript
                     if (handled != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
@@ -170,7 +186,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::frame.isInitialized) frame.post {
+            ViewCompat.requestApplyInsets(frame)
+            publishSafeArea(force = true)
+            publishKeyboardInset()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("dd_auto_orientation_active", autoOrientationActive)
+        outState.putBoolean("dd_landscape_immersive", landscapeImmersive)
+        outState.putInt("dd_saved_orientation", savedOrientation)
+        outState.putBoolean("dd_saved_bars_visible", savedSystemBarsVisible)
+    }
+
     override fun onDestroy() {
+        if (isFinishing && autoOrientationActive) restoreAutoOrientation()
         lanDiscovery?.stop()
         lanDiscovery = null
         cameraRequest?.deny()
@@ -206,7 +240,7 @@ class MainActivity : AppCompatActivity() {
             val result = runCatching {
                 copyLicenses(licenses)
                 network.publish()
-                Ddcore.start(dir.path, versionName(), licenses.path, apkInstaller.directory.path, deviceName(), "android", deviceModel(), "Android ${Build.VERSION.RELEASE}", host)
+                Ddcore.startWithNativeDir(dir.path, versionName(), licenses.path, apkInstaller.directory.path, deviceName(), "android", deviceModel(), "Android ${Build.VERSION.RELEASE}", applicationInfo.nativeLibraryDir, host)
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
@@ -254,6 +288,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showShell() {
         val url = shellUrl ?: return
+        restoreAutoOrientation()
         tunnelPort = 0
         setRemoteKeyboard(false)
         setEdgeToEdge(false)
@@ -296,6 +331,9 @@ class MainActivity : AppCompatActivity() {
             if (isShell(Uri.parse(url))) {
                 publishKeyboardInset()
                 publishSafeArea(force = true)
+                eval("window.ddOrientationCapability?.(true)")
+            } else {
+                restoreAutoOrientation()
             }
         }
 
@@ -323,9 +361,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun lanDiscoveryOrCreate(): LanDiscovery = lanDiscovery ?: LanDiscovery(this) { ip ->
+    private fun lanDiscoveryOrCreate(): LanDiscovery = lanDiscovery ?: LanDiscovery(this) { ip, port ->
         if (!isDestroyed && isShell(Uri.parse(web.url.orEmpty()))) {
-            eval("window.ddLanFound?.(${JSONObject.quote(ip)})")
+            eval("window.ddLanFound?.(${JSONObject.quote(ip)}, $port)")
         }
     }.also { lanDiscovery = it }
     private var cameraRequest: PermissionRequest? = null
@@ -504,6 +542,54 @@ class MainActivity : AppCompatActivity() {
     private fun publishKeyboardInset() =
         eval("window.ddKeyboardInset?.(${keyboardInset / resources.displayMetrics.density})")
 
+    // ---- automatic landscape: Android only; desktop shells ignore view_orientation and just reshape the picture.
+    private fun setSystemBarsHidden(hidden: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hidden) controller.hide(WindowInsetsCompat.Type.systemBars())
+        else controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun rememberOrientationBaseline() {
+        if (autoOrientationActive) return
+        autoOrientationActive = true
+        savedOrientation = requestedOrientation
+        savedSystemBarsVisible = ViewCompat.getRootWindowInsets(frame)?.isVisible(WindowInsetsCompat.Type.systemBars()) ?: true
+    }
+
+    private fun applyViewOrientation(value: String) {
+        when (value) {
+            "landscape" -> {
+                rememberOrientationBaseline()
+                landscapeImmersive = true
+                if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+                setSystemBarsHidden(true)
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            "portrait" -> {
+                rememberOrientationBaseline()
+                landscapeImmersive = false
+                setSystemBarsHidden(false)
+                if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+            }
+            "restore" -> restoreAutoOrientation()
+        }
+    }
+
+    private fun restoreAutoOrientation() {
+        if (!autoOrientationActive) return
+        autoOrientationActive = false
+        landscapeImmersive = false
+        val target = savedOrientation
+        if (requestedOrientation != target) requestedOrientation = target
+        setSystemBarsHidden(!savedSystemBarsVisible)
+        ViewCompat.requestApplyInsets(frame)
+    }
+
     private fun setRemoteKeyboard(enabled: Boolean) {
         if (remoteKeyboard == enabled) return
         remoteKeyboard = enabled
@@ -525,6 +611,7 @@ class MainActivity : AppCompatActivity() {
                 setEdgeToEdge(m.optBoolean("edgeToEdge"))
             }
             "status_bar" -> updateStatusBar(m.optBoolean("darkIcons"))
+            "view_orientation" -> applyViewOrientation(m.optString("value", "restore"))
             "pair", "plain" -> {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 setRemoteKeyboard(false)
@@ -542,7 +629,6 @@ class MainActivity : AppCompatActivity() {
             "lan_qr_file" -> if (runCatching { pickQrImage.launch(arrayOf("image/*")) }.isFailure) {
                 eval("window.ddLanImage?.('')")
             }
-            "unlock_request" -> unlockWithOwner()
             "language" -> prefs.edit().putString("language", m.optString("pref", m.optString("lang"))).apply()
             "open" -> Uri.parse(m.optString("url")).takeIf(::isAllowedExternal)?.let { url ->
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE)) }
@@ -578,25 +664,6 @@ class MainActivity : AppCompatActivity() {
                 eval("window.ddUpdateOpened?.('$result')")
             }
         }
-    }
-
-    // ---- the page's lock asks for this device's owner: fingerprint, face or the screen lock
-
-    private fun unlockWithOwner() {
-        val answer = { ok: Boolean -> eval("window.ddUnlockResult && window.ddUnlockResult($ok)") }
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.unlock_title))
-            .setSubtitle(getString(R.string.unlock_subtitle))
-            .apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
-                else @Suppress("DEPRECATION") setDeviceCredentialAllowed(true)
-            }
-            .build()
-        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = answer(true)
-            override fun onAuthenticationError(code: Int, message: CharSequence) = answer(false)
-        })
-        runCatching { prompt.authenticate(info) }.onFailure { answer(false) }
     }
 
     // ---- appearance: DD-Remote has one light appearance. The pages draw themselves; the window matches their

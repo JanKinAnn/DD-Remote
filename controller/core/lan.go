@@ -19,6 +19,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,8 +42,34 @@ type lanNetwork struct {
 	prefix netip.Prefix
 }
 
+// lanAddress accepts only RFC 1918 IPv4 unicast addresses without a zone. Loopback, unspecified, multicast,
+// link-local and IPv6 are rejected for LAN pairing.
 func lanAddress(addr netip.Addr) bool {
-	return addr.Is4() && addr.IsPrivate() && addr.Zone() == ""
+	if !addr.IsValid() || addr.Zone() != "" {
+		return false
+	}
+	addr = addr.Unmap()
+	if !addr.Is4() || addr.IsLoopback() || addr.IsUnspecified() || addr.IsMulticast() || addr.IsLinkLocalUnicast() {
+		return false
+	}
+	b := addr.As4()
+	return b[0] == 10 ||
+		(b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+		(b[0] == 192 && b[1] == 168)
+}
+
+func pairingEndpoint(addr netip.Addr, channel string) bool {
+	if !addr.IsValid() || addr.Zone() != "" {
+		return false
+	}
+	switch channel {
+	case "lan":
+		return lanAddress(addr)
+	case "tailscale":
+		return tsaddr.IsTailscaleIP(addr)
+	default:
+		return false
+	}
 }
 
 func lanNetworks() []lanNetwork {
@@ -84,7 +111,7 @@ func dialLanEndpoint(ctx context.Context, networks []lanNetwork, address string,
 	direct func(context.Context, net.TCPAddr, string) (net.Conn, error),
 	routed func(context.Context, string) (net.Conn, error)) (net.Conn, error) {
 	endpoint, err := netip.ParseAddrPort(address)
-	if err != nil || endpoint.Port() != 47820 || !lanAddress(endpoint.Addr()) {
+	if err != nil || endpoint.Port() < 1 || !lanAddress(endpoint.Addr()) {
 		return nil, errors.New("invalid local endpoint")
 	}
 	for _, n := range networks {
@@ -107,12 +134,12 @@ func dialRoutedLan(ctx context.Context, address string) (net.Conn, error) {
 	return dialer.DialContext(ctx, "tcp4", address)
 }
 
-// The answer identifies only a candidate endpoint. The sending address is used, never an address
-// supplied in a record; all HTTP traffic still requires the owner-verified TLS public key.
-func lanAnswer(packet []byte) (string, bool) {
+// The answer identifies only a candidate endpoint and the SRV port. The sending address is used, never an
+// address supplied in a record; all HTTP traffic still requires the owner-verified TLS public key.
+func lanAnswer(packet []byte) (string, int, bool) {
 	var msg dnsmessage.Message
 	if msg.Unpack(packet) != nil || !msg.Response || msg.RCode != dnsmessage.RCodeSuccess {
-		return "", false
+		return "", 0, false
 	}
 	records := append(msg.Answers, msg.Additionals...)
 	for _, rr := range records {
@@ -121,17 +148,21 @@ func lanAnswer(packet []byte) (string, bool) {
 			continue
 		}
 		instance := ptr.PTR.String()
-		if !strings.HasSuffix(strings.ToLower(instance), "."+lanService) {
+		if len(instance) > len(lanService)+1 && !strings.HasSuffix(strings.ToLower(instance), "."+lanService) {
+			continue
+		}
+		if len(instance) <= len(lanService)+1 {
 			continue
 		}
 		for _, details := range records {
 			srv, ok := details.Body.(*dnsmessage.SRVResource)
-			if ok && details.Header.TTL > 0 && strings.EqualFold(details.Header.Name.String(), instance) && srv.Port == 47820 {
-				return strings.ToValidUTF8(instance[:len(instance)-len(lanService)-1], ""), true
+			if ok && details.Header.TTL > 0 && strings.EqualFold(details.Header.Name.String(), instance) && srv.Port > 0 {
+				label := strings.ToValidUTF8(instance[:len(instance)-len(lanService)-1], "")
+				return label, int(srv.Port), true
 			}
 		}
 	}
-	return "", false
+	return "", 0, false
 }
 
 func browseLan(ctx context.Context, network lanNetwork, report func(phone)) {
@@ -166,8 +197,8 @@ func browseLan(ctx context.Context, network lanNetwork, report func(phone)) {
 		if source.Port() != 5353 || !network.contains(source.Addr().Unmap()) {
 			continue
 		}
-		if label, ok := lanAnswer(buf[:size]); ok {
-			report(phone{Name: label, IP: source.Addr().Unmap().String(), Online: true, Route: "lan"})
+		if label, port, ok := lanAnswer(buf[:size]); ok {
+			report(phone{Name: label, IP: source.Addr().Unmap().String(), Port: port, Online: true, Route: "lan"})
 		}
 	}
 }
@@ -198,73 +229,125 @@ func discoverLan(ctx context.Context, h *hub) {
 }
 
 type lanInvite struct {
-	ip, pin, code string
+	ip, pin       string
+	port          int
 	manual        bool
 	localOnly     bool
+	legacyQR      bool
+	source        string
+	channel       string
 }
 
-func parseLANInvite(payload string) (lanInvite, error) {
-	return parseDeviceInvite(payload, "lan")
-}
+var errLegacyPairingCode = errors.New("this QR code uses the retired 6-digit pairing code; update the phone app")
 
+// parseDeviceInvite parses a v2 QR code: ddremote://lan?v=2&ip=<IPv4>&port=<1-65535>&key=<64 hex>.
+// The port may be omitted and defaults to 47820. v1 QR codes are rejected explicitly.
 func parseDeviceInvite(payload, channel string) (lanInvite, error) {
-	if len(payload) > 256 {
+	if len(payload) > 320 {
 		return lanInvite{}, errors.New("invalid local pairing invitation")
 	}
 	u, err := url.Parse(payload)
-	if err != nil || u.Scheme != "ddremote" || u.Host != channel || u.User != nil || u.Path != "" || u.Fragment != "" {
+	if err != nil || u.Scheme != "ddremote" || u.User != nil || u.Path != "" || u.Fragment != "" {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	if u.Host != channel {
 		return lanInvite{}, errors.New("invalid local pairing invitation")
 	}
 	query, err := url.ParseQuery(u.RawQuery)
-	if err != nil || len(query) != 4 || len(query["v"]) != 1 || len(query["ip"]) != 1 ||
-		len(query["key"]) != 1 || len(query["code"]) != 1 || query.Get("v") != "1" {
-		return lanInvite{}, errors.New("invalid local pairing invitation")
-	}
-	addr, err := netip.ParseAddr(query.Get("ip"))
-	pin, code := query.Get("key"), query.Get("code")
-	if err != nil || !pairingEndpoint(addr, channel) || !isValidSha256Hex(pin) || pin != strings.ToLower(pin) || !validPairingCode(code) {
-		return lanInvite{}, errors.New("invalid local pairing invitation")
-	}
-	return lanInvite{ip: addr.String(), pin: pin, code: code}, nil
-}
-
-func pairingEndpoint(addr netip.Addr, channel string) bool {
-	return (channel == "tailscale" && tsaddr.IsTailscaleIP(addr)) || (channel == "lan" && lanAddress(addr))
-}
-
-func validPairingCode(code string) bool {
-	return len(code) == 6 && strings.Trim(code, "0123456789") == ""
-}
-
-var errLANKeyMismatch = errors.New("local device verification code differs")
-
-// Pair only after the Wi-Fi peer proves possession of the owner's verified key.
-func (ps *proxySet) pairInvite(ctx context.Context, invite lanInvite, device Device) (phone, error) {
-	var private key.NodePrivate
-	var controllerKey string
-	if ps.accountless != nil && !invite.localOnly {
-		private = key.NewNode()
-		controllerKey = private.Public().String()
-	}
-	_, target, err := phoneTarget(invite.ip)
 	if err != nil {
-		return phone{}, err
+		return lanInvite{}, errors.New("invalid local pairing invitation")
 	}
+	if len(query["v"]) != 1 {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	version := query.Get("v")
+	if version == "1" {
+		return lanInvite{legacyQR: true}, errLegacyPairingCode
+	}
+	if len(query["ip"]) != 1 || len(query["key"]) != 1 ||
+		len(query["port"]) > 1 || len(query["code"]) > 0 {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	for key := range query {
+		if key != "v" && key != "ip" && key != "key" && key != "port" {
+			return lanInvite{}, errors.New("invalid local pairing invitation")
+		}
+	}
+	if version != "2" {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	addr, err := netip.ParseAddr(strings.TrimSpace(query.Get("ip")))
+	if err != nil || !pairingEndpoint(addr, channel) {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	port := defaultPhonePort
+	if rawPort, ok := query["port"]; ok {
+		parsed, parseErr := strconv.Atoi(rawPort[0])
+		if parseErr != nil || !validPort(parsed) {
+			return lanInvite{}, errors.New("invalid local pairing invitation")
+		}
+		port = parsed
+	}
+	if !validPort(port) {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	pin := strings.TrimSpace(query.Get("key"))
+	if !isValidSha256Hex(pin) || pin != strings.ToLower(pin) {
+		return lanInvite{}, errors.New("invalid local pairing invitation")
+	}
+	return lanInvite{
+		ip: addr.Unmap().String(), port: port, pin: pin, channel: channel, source: "qr",
+	}, nil
+}
+
+var errLANKeyMismatch = errors.New("local device key fingerprint differs")
+
+// pairError is the stable structured error returned by controller pairing APIs.
+type pairError struct {
+	Status       int
+	Code         string
+	RetryAfterMs int64
+}
+
+func (e *pairError) Error() string { return e.Code }
+
+func newPairError(status int, code string) *pairError {
+	return &pairError{Status: status, Code: code}
+}
+
+func readPairError(status int, body []byte) *pairError {
+	var shaped struct {
+		Error        string `json:"error"`
+		RetryAfterMs int64  `json:"retryAfterMs"`
+	}
+	_ = json.Unmarshal(body, &shaped)
+	code := strings.TrimSpace(shaped.Error)
+	if code == "" {
+		code = "pairing_failed"
+	}
+	if shaped.RetryAfterMs < 0 {
+		shaped.RetryAfterMs = 0
+	}
+	return &pairError{Status: status, Code: code, RetryAfterMs: shaped.RetryAfterMs}
+}
+
+// pairHTTP sends a pinned-TLS request to the phone's /api/pair. Certificate mismatch is always
+// key_mismatch; the caller never auto-accepts a new certificate.
+func (ps *proxySet) pairHTTP(ctx context.Context, invite lanInvite, payload map[string]any) ([]byte, *pairError) {
+	addr, err := netip.ParseAddr(invite.ip)
+	if err != nil || !pairingEndpoint(addr, invite.channel) || !validPort(invite.port) || !isValidSha256Hex(invite.pin) {
+		return nil, newPairError(http.StatusBadRequest, "invalid_device")
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, newPairError(http.StatusBadRequest, "invalid_request")
+	}
+	defer clear(body)
+	target := makePhoneTarget(addr, invite.port)
 	target.Path = "/api/pair"
-	via := "qr"
-	if invite.manual {
-		via = "code"
-	}
-	body, err := json.Marshal(map[string]any{
-		"code": invite.code, "via": via, "expectedKey": invite.pin, "device": device,
-		"accountlessKey": controllerKey,
-	})
-	if err != nil {
-		return phone{}, err
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(body))
 	if err != nil {
-		return phone{}, err
+		return nil, newPairError(http.StatusBadRequest, "invalid_request")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	transport := &http.Transport{
@@ -274,8 +357,7 @@ func (ps *proxySet) pairInvite(ctx context.Context, invite lanInvite, device Dev
 			InsecureSkipVerify: true, // Verify the owner's pinned key independently of DNS and CA names.
 			VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
 				if len(raw) != 0 {
-					cert, err := x509.ParseCertificate(raw[0])
-					if err == nil {
+					if cert, err := x509.ParseCertificate(raw[0]); err == nil {
 						hash := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
 						if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(hash[:])), []byte(invite.pin)) == 1 {
 							return nil
@@ -289,47 +371,126 @@ func (ps *proxySet) pairInvite(ctx context.Context, invite lanInvite, device Dev
 	defer transport.CloseIdleConnections()
 	res, err := transport.RoundTrip(req)
 	if err != nil {
-		return phone{}, err
+		if errors.Is(err, errLANKeyMismatch) {
+			return nil, newPairError(http.StatusPreconditionFailed, "key_mismatch")
+		}
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, newPairError(http.StatusGatewayTimeout, "phone_timeout")
+		}
+		return nil, newPairError(http.StatusBadGateway, "phone_unreachable")
 	}
 	defer res.Body.Close()
-	defer clear(body)
+	data, readErr := io.ReadAll(io.LimitReader(res.Body, 8192))
+	if readErr != nil {
+		return nil, newPairError(http.StatusBadGateway, "phone_unreachable")
+	}
 	if res.StatusCode != http.StatusOK {
-		return phone{}, errors.New("local pairing was refused")
+		return nil, readPairError(res.StatusCode, data)
 	}
-	var paired struct{ Token, PhoneName, PhoneModel, AccountlessConnection string }
-	if json.NewDecoder(io.LimitReader(res.Body, 2048)).Decode(&paired) != nil ||
-		len(paired.Token) < 32 || len(paired.Token) > 128 {
-		return phone{}, errors.New("invalid local pairing response")
+	return data, nil
+}
+
+type pairProbe struct {
+	PairingOpen        bool   `json:"pairingOpen"`
+	ExpiresAtMs        int64  `json:"expiresAtMs"`
+	PasswordRequired   bool   `json:"passwordRequired"`
+	TrustedEnvironment bool   `json:"trustedEnvironment"`
+	PhoneName          string `json:"phoneName"`
+	PhoneModel         string `json:"phoneModel"`
+}
+
+// probePair asks only whether a pairing window is open and whether a password is required. It never
+// creates trust or a token on the host and never counts as a password failure.
+func (ps *proxySet) probePair(ctx context.Context, invite lanInvite, device Device) (pairProbe, *pairError) {
+	data, perr := ps.pairHTTP(ctx, invite, map[string]any{
+		"action": "probe", "expectedKey": invite.pin, "device": device,
+	})
+	if perr != nil {
+		return pairProbe{}, perr
 	}
-	p := phone{Name: "DD-Remote", IP: invite.ip, Online: true, Route: "lan",
-		DisplayName: strings.TrimSpace(paired.PhoneName), Model: strings.TrimSpace(paired.PhoneModel)}
+	var probe pairProbe
+	if err := json.Unmarshal(data, &probe); err != nil || !probe.PairingOpen {
+		return pairProbe{}, newPairError(http.StatusBadGateway, "invalid_pairing_response")
+	}
+	return probe, nil
+}
+
+// pairInvite performs the formal pairing request. The password is only sent in this TLS body and is
+// never stored, logged or returned. The returned phone carries its normalized IP and actual port.
+func (ps *proxySet) pairInvite(ctx context.Context, invite lanInvite, device Device, password string) (phone, *pairError) {
+	var private key.NodePrivate
+	var controllerKey string
+	if ps.accountless != nil && !invite.localOnly {
+		private = key.NewNode()
+		controllerKey = private.Public().String()
+	}
+	via := "ip"
+	if invite.source == "qr" || (!invite.manual && invite.source == "") {
+		via = "qr"
+	}
+	payload := map[string]any{
+		"action": "pair", "password": password, "via": via, "expectedKey": invite.pin, "device": device,
+	}
+	if controllerKey != "" {
+		payload["accountlessKey"] = controllerKey
+	}
+	data, perr := ps.pairHTTP(ctx, invite, payload)
+	if perr != nil {
+		return phone{}, perr
+	}
+	var paired struct {
+		Token                 string `json:"token"`
+		PhoneName             string `json:"phoneName"`
+		PhoneModel            string `json:"phoneModel"`
+		AccountlessConnection string `json:"accountlessConnection"`
+	}
+	if json.Unmarshal(data, &paired) != nil || len(paired.Token) < 32 || len(paired.Token) > 128 {
+		return phone{}, newPairError(http.StatusBadGateway, "invalid_pairing_response")
+	}
+	p := phone{
+		Name: "DD-Remote", IP: invite.ip, Port: invite.port, Online: true, Route: "lan",
+		DisplayName: strings.TrimSpace(paired.PhoneName), Model: strings.TrimSpace(paired.PhoneModel),
+	}
 	if addr, err := netip.ParseAddr(invite.ip); err == nil && tsaddr.IsTailscaleIP(addr) {
 		p.Route = ""
+		p.Port = defaultPhonePort
+	}
+	if ps.pinFor(invite.ip) != invite.pin {
+		if err := ps.resetPin(invite.ip, invite.pin, false); err != nil {
+			return phone{}, newPairError(http.StatusInternalServerError, "save_failed")
+		}
+	}
+	if addr, err := netip.ParseAddr(invite.ip); err == nil && lanAddress(addr) {
+		if err := ps.updateStoredPort(invite.ip, invite.port); err != nil {
+			return phone{}, newPairError(http.StatusInternalServerError, "save_failed")
+		}
 	}
 	// The host includes cross-network access only when its owner enabled it and it was ready at pairing time.
 	if controllerKey != "" && paired.AccountlessConnection != "" {
 		address := tailcat.Addr(paired.AccountlessConnection)
 		info, err := tailcat.ParseAddr(address)
 		if err == nil && len(info.Region) > 0 && !info.PresharedKey.IsZero() {
-			p.IP, p.Route = accountlessID(invite.pin).String(), "accountless"
+			p.IP, p.Route, p.Port = accountlessID(invite.pin).String(), "accountless", defaultPhonePort
 			if err := ps.accountless.put(p.IP, accountlessPeer{Phone: p, Addr: address, Key: private}); err != nil {
-				return phone{}, err
+				return phone{}, newPairError(http.StatusInternalServerError, "save_failed")
+			}
+			if ps.pinFor(p.IP) != invite.pin {
+				if err := ps.resetPin(p.IP, invite.pin, false); err != nil {
+					return phone{}, newPairError(http.StatusInternalServerError, "save_failed")
+				}
 			}
 		}
 	}
-	if ps.pinFor(invite.ip) != invite.pin {
-		if err := ps.resetPin(invite.ip, invite.pin, false); err != nil {
-			return phone{}, err
-		}
-	}
 	if err := ps.writeToken(invite.ip, invite.pin, paired.Token); err != nil {
-		return phone{}, err
+		return phone{}, newPairError(http.StatusInternalServerError, "save_failed")
 	}
 	if p.Route == "accountless" {
-		if err := ps.resetPin(p.IP, invite.pin, false); err != nil {
-			return phone{}, err
+		if ps.hub != nil {
+			ps.hub.rememberLAN(phone{
+				Name: p.Name, IP: invite.ip, Port: invite.port, Online: true, Route: "lan",
+				DisplayName: p.DisplayName, Model: p.Model,
+			})
 		}
-		ps.hub.rememberLAN(phone{Name: p.Name, IP: invite.ip, Online: true, Route: "lan", DisplayName: p.DisplayName, Model: p.Model})
 	}
 	return p, nil
 }
@@ -350,19 +511,29 @@ func (h *hub) hasPairingDevice(addr netip.Addr, channel string) bool {
 	if channel == "tailscale" {
 		return h.hasPhone(addr.String())
 	}
-	return onLAN(addr) && h.hasDiscoveredLAN(addr.String())
+	return onLAN(addr) || h.hasDiscoveredLAN(addr.String())
 }
 
 func (h *hub) refreshLAN(seen map[string]phone) {
+	type portUpdate struct {
+		ip   string
+		port int
+	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	now := time.Now()
 	changed := h.expireLANLocked(now)
+	var updates []portUpdate
 	for ip, p := range seen {
+		if !lanAddress(mustAddr(ip)) || !validPort(p.Port) {
+			continue
+		}
 		prev, existed := h.lan[ip]
 		if len(h.lan) < 64 || existed {
 			if !existed || prev.phone != p {
 				changed = true
+			}
+			if !existed || prev.Port != p.Port || time.Now().After(prev.expires) {
+				updates = append(updates, portUpdate{ip: ip, port: p.Port})
 			}
 			h.lan[ip] = lanDevice{phone: p, expires: now.Add(lanLease)}
 		}
@@ -371,9 +542,24 @@ func (h *hub) refreshLAN(seen map[string]phone) {
 		h.publishSnapshotLocked()
 		h.wakePresence()
 	}
+	callback := h.onLANPort
+	h.mu.Unlock()
+	if callback != nil {
+		for _, update := range updates {
+			callback(update.ip, update.port)
+		}
+	}
+}
+
+func mustAddr(ip string) netip.Addr {
+	addr, _ := netip.ParseAddr(ip)
+	return addr
 }
 
 func (h *hub) rememberLAN(p phone) {
+	if p.Port == 0 {
+		p.Port = defaultPhonePort
+	}
 	h.refreshLAN(map[string]phone{p.IP: p})
 }
 
@@ -392,15 +578,27 @@ func (h *hub) expireLANLocked(now time.Time) bool {
 func (h *hub) phonesLocked() []phone {
 	result := slices.Clone(h.phones)
 	for _, p := range h.accountless {
+		if p.Port == 0 {
+			p.Port = defaultPhonePort
+		}
 		result = append(result, p)
 	}
 	now := time.Now()
 	for _, entry := range h.lan {
 		if now.Before(entry.expires) {
-			result = append(result, entry.phone)
+			p := entry.phone
+			if p.Port == 0 {
+				p.Port = defaultPhonePort
+			}
+			result = append(result, p)
 		}
 	}
-	slices.SortFunc(result, func(a, b phone) int { return strings.Compare(a.IP, b.IP) })
+	slices.SortFunc(result, func(a, b phone) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return strings.Compare(a.IP, b.IP)
+	})
 	return result
 }
 

@@ -136,6 +136,7 @@ class RemoteService : Service() {
                 prev
             }
             stopped?.let {
+                app.onServerClosed(it)
                 app.lan.detach(it)
                 runCatching { it.close() }
             }
@@ -163,10 +164,12 @@ class RemoteService : Service() {
             mainHandler.post { if (!destroyed && !intentionalStop) stopSession(reason = STOP_REASON_NOTIFICATIONS) }
             return
         }
-        app.tailnet.maintainConnection()
-        app.accountless.maintainConnection()
-        val engine = app.bridge.connectedEngine()
         val currentServer = server
+        currentServer?.let { running ->
+            app.tailnet.maintainConnection(running.bridgeAddress())
+            app.accountless.maintainConnection(running.bridgeAddress())
+        }
+        val engine = app.bridge.connectedEngine()
         if (engine == null) {
             sessionEngine = null
             // Without the engine there is no picture, but the server and the tunnels still come up, so a paired
@@ -262,10 +265,14 @@ class RemoteService : Service() {
             return null
         }
         server = replacement
+        app.onServerStarted(replacement)
+        val bridgeTarget = replacement.bridgeAddress()
         mainHandler.post {
-            if (!destroyed && !intentionalStop) {
+            if (!destroyed && !intentionalStop && server === replacement) {
                 app.lan.attach(replacement)
-                app.accountless.start()
+                app.easytier.start()
+                app.accountless.start(bridgeTarget)
+                if (app.tailnet.enabled && app.lock.isSet.value) app.tailnet.start(bridgeTarget)
             }
         }
         current = replacement
@@ -312,7 +319,7 @@ class RemoteService : Service() {
         try {
             if (fromNotification) app.sessions.markDisabledFromNotification()
             app.accountless.stop()
-            if (fromNotification || reason == STOP_REASON_NOTIFICATIONS) app.tailnet.stop()
+            app.tailnet.onBridgeClosed()
             recovery?.cancel(false)
             engineScope.cancel()
             releaseStandby()
@@ -441,6 +448,7 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
+        app.easytier.stop()
         app.accountless.stop()
         releaseStandby()
         if (screenReceiverRegistered) {
@@ -449,8 +457,10 @@ class RemoteService : Service() {
         }
         val previous = synchronized(serverLock) {
             destroyed = true
+            app.tailnet.onBridgeClosed()
             val previous = server
             previous?.stopAccepting()
+            if (previous != null) app.onServerClosed(previous)
             server = null
             current = null
             previous

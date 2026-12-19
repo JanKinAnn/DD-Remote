@@ -8,27 +8,23 @@
     'zh-CN': {
       brand: 'DD远程', connecting: '正在连接', connected: '已连接', disconnected: '连接已断开，正在重连',
       navConnecting: '连接中', navReconnecting: '重连中', navOffline: '已断开',
-      pairTitle: '配对这台设备', pairHelp: '在 Android 设备的 DD远程 里点“添加设备”，核对安全校验码后输入 6 位配对码。',
-      pairCode: '6 位数字', pairCodeAria: '6 位配对码', pair: '配对', pairing: '配对中…',
-      pairWrong: n => `配对码不对，还能试 ${n} 次。`, pairUsedUp: '输错 3 次，这个配对码已作废。请在 Android 设备上点“换一个”。',
-      pairExpired: '配对码已过期。请在 Android 设备上点“换一个”。', pairNoCode: 'Android 设备上没有打开的配对码。请先点“添加设备”。',
-      pairKeyLabel: '安全校验码', pairKeyHint: '配对前请确认与 Android 设备屏幕显示一致，防止连接被劫持。',
-      pairKeyMismatch: 'Android 设备安全校验码不匹配，已阻止配对。请确认连接的是你本人的设备。',
-      pinVerifiedNote: '已确认是你的 Android 设备',
-      lockTitle: '输入访问密码以继续', lockHelp: '访问密码在 Android 设备上设置，也只能在那里更改。', thisPhoneTitle: '这台 Android 设备',
-      lockField: '访问密码', unlock: '解锁', unlocking: '解锁中…',
+      pairTitle: '配对这台设备', pairHelp: '在 Android 设备上打开 DD远程 的“添加设备”配对页，然后输入其访问密码。',
+      pairPassword: '访问密码', pair: '配对', pairing: '配对中…',
+      pairKeyLabel: '证书指纹', pairKeyHint: '配对前请确认此指纹与 Android 设备配对页显示的完整指纹一致。',
+      pairKeyMismatch: 'Android 设备证书指纹不匹配，已阻止配对。请确认连接的是你本人的设备。',
+      pairWindowClosed: 'Android 设备的配对页未打开或配对窗口已过期，请在其上重新打开配对页。',
+      pairPasswordRequired: '请输入 Android 设备的访问密码。', pairWrongPassword: '访问密码不正确，请重试。',
+      pairThrottled: wait => `尝试过于频繁，请 ${wait}后再试。`, pairUnavailable: 'Android 设备暂时无法验证访问密码。',
+      trustRevoked: '这台 Android 设备已撤销此控制端的信任，请重新配对。', pinVerifiedNote: '已确认是你的 Android 设备',
+      thisPhoneTitle: '这台 Android 设备', showPassword: '显示密码', hidePassword: '隐藏密码',
       showPassword: '显示密码', hidePassword: '隐藏密码',
-      lockWrong: n => `密码不对。再错 ${n} 次，这台控制端会被移除。`,
-      lockWait: (wait, n) => `密码错误，请 ${wait}后再试。再错 ${n} 次，这台控制端会被移除。`,
       waitSec: n => `${n} 秒`, waitMin: n => `${n} 分钟`,
-      lockRemoved: '访问密码输错太多次，Android 设备已移除这台控制端。请在 Android 设备上点“添加设备”重新配对。',
-      lockFailed: '没能解锁，请检查网络后重试。',
       linkEnded: 'Android 设备端断开了这次连接', linkEndedWhy: '需要时点“重新连接”。', reconnect: '重新连接',
       inUseTitle: n => `${n ? `「${n}」` : '另一台设备'}正在使用这台 Android 设备`, inUseWhy: n => `继续使用后，${n ? `「${n}」` : '另一台设备'}将会下线。同一时间只能有一台设备使用。`,
       takenOverTitle: n => `${n ? `「${n}」` : '另一台设备'}已开始使用这台 Android 设备`, takenOverWhy: '这里已下线。需要时点“在这里使用”，对方将会下线。',
       continueUse: '继续使用', useHere: '在这里使用',
       controlTitle: '独立虚拟屏幕', controlSub: '只运行你允许的应用，不会显示在 Android 设备的屏幕上。',
-      forget: '取消配对这台 Android 设备', forgetConfirm: '取消配对', cancel: '取消', forgetAsk: '取消配对这台 Android 设备？这台控制端将清除本地凭据，下次连接需要重新输入配对码。',
+      forget: '取消配对这台 Android 设备', forgetConfirm: '取消配对', cancel: '取消', forgetAsk: '取消配对这台 Android 设备？这台控制端将清除本地凭据，下次连接需要重新配对。',
       waitingFrame: '正在连接虚拟屏幕…', screenReady: '虚拟屏幕',
       openApp: '打开应用', openHelp: '从允许的应用中选择一个，在虚拟屏幕上打开。', apps: '应用', open: '打开应用', controls: '文字',
       back: '返回', home: '桌面', recents: '多任务', fullscreen: '全屏', keyboard: '键盘', screenInput: '投屏输入',
@@ -36,7 +32,7 @@
       tasksFailed: '暂时无法读取任务。', taskClose: '关闭', taskCloseLabel: n => `关闭 ${n}`, taskOpenLabel: n => `切换到 ${n}`, taskOpenFailed: '没能切换到这个应用，请重试。', taskCloseFailed: '应用没能关闭，请重试。',
       tasksClear: '清理全部', tasksClearing: '正在清理应用…', tasksClearFailed: '部分应用未能关闭，可以重试。',
       qOriginal: '原画', qUltra: '超清', qHigh: '高清', qSmooth: '流畅',
-      pairFailed: '配对没有成功，请在 Android 设备上换一个配对码再试。', tooManyRequests: '请求过于频繁，请稍后再试。',
+      pairFailed: '配对没有成功，请确认 Android 设备已打开配对页并重试。', tooManyRequests: '请求过于频繁，请稍后再试。',
       operationFailed: '操作未完成，请检查虚拟屏幕或应用授权。',
       sessionLost: '连接已断开，正在重连。', noApps: 'Android 设备端尚未勾选允许远控的应用',
       devicesTitle: 'Android 设备', current: '当前', allPhones: '全部 Android 设备', deviceHome: '返回设备列表', online: '在线', offline: '离线',
@@ -47,7 +43,7 @@
       stabExcellent: '极佳', stabGood: '稳定', stabFair: '一般', stabPoor: '波动',
       qualityFoot: '原画最清晰；网络较慢时选流畅更稳。网络变差时，帧率和码率会自动降低。', custom: '自定义',
       widthAria: '宽度', heightAria: '高度', widthPh: '宽', heightPh: '高',
-      forgetFoot: '取消配对后，这台控制端要用新的配对码才能再连接这台 Android 设备。', retry: '重试', thisPhone: '这台 Android 设备',
+      forgetFoot: '取消配对后，这台控制端需要重新配对才能连接这台 Android 设备。', retry: '重试', thisPhone: '这台 Android 设备',
       linkConnecting: n => n ? `正在连接 ${n}` : '正在连接 Android 设备', linkOpening: '正在打开虚拟屏幕', linkLost: '连接中断，正在重连',
       linkEngineAccess: 'Android 设备需要重新授权', linkEngineAccessHelp: 'Android 设备已在线，但 DD远程 还拿不到系统权限（无线调试、Shizuku 或 Root），所以暂时没有画面。请在该设备上打开 DD远程 完成授权，授权后画面会自动出现。',
       linkEngine: 'Android 设备正在恢复远程服务', linkEngineHelp: '等待 Android 设备恢复虚拟屏幕。如果持续无法恢复，请在 Android 设备上检查系统授权。',
@@ -70,6 +66,7 @@
       fitScreen: '适配本机屏幕', fitNote: '虚拟屏幕跟随这台设备的屏幕形状和大小，画面铺满底栏以上的区域；旋转这台设备时一起旋转。',
       landscapeNote: '横屏按常见平板规格（16:10，最小宽度 800dp）显示，应用会使用大屏布局。部分应用只在启动时读取布局，切换后如未生效，可在任务管理中关闭再打开。',
       orientation: '方向', portrait: '竖屏', landscape: '横屏', apply: '应用',
+      autoOrientation: '跟随应用自动横屏', autoOrientationNote: '控制画面随前景应用自动切换横竖屏。手机自动横屏并进入沉浸全屏；电脑和 Mac 只调整画面比例，不全屏。关闭后保持你手动设置的固定分辨率。',
       wallpaper: '虚拟桌面', wpTitle: '壁纸', homeLayout: '布局', homeGrid: '图标', homeList: '列表', homeMore: '更多应用',
       homeLayoutFoot: '列表按 A 到 Z 排列全部应用，类似应用资源库。只影响这台控制端上的桌面。', wallpaperNote: '显示在 Android 设备的独立虚拟桌面上。',
       wpCobalt: '澄蓝', wpObsidian: '曜石', wpAurora: '极光', wpIris: '暮紫', wpSunset: '晚霞', wpGlacier: '冰川',
@@ -87,7 +84,7 @@
       aboutTitle: '关于', aboutTagline: '安全远程访问你的 Android 设备', aboutVersion: v => v ? `版本 ${v}` : '', updateCheck: '检查更新',
       website: '官方网站', sourceCode: '开源代码', privacyTitle: '隐私政策', shortcutsTitle: '操作与快捷键', licensesTitle: '开源许可',
       homeSearch: '搜索应用', homeEmpty: '尚未勾选应用，请在 Android 设备上选择允许远控的应用。', homeNoMatch: '没有匹配的应用',
-      advancedTitle: '高级', lockScreen: '锁定', lockedTitle: '已锁定', unlockFailed: '没有解锁，请重试。',
+      advancedTitle: '高级',
       scTouchTitle: '鼠标与触控板', scRightClick: '右键 / 鼠标侧键返回', scBack: '返回上一页',
       scWheel: '滚轮 / 双指滑动', scScroll: '上下左右滚动', scPinch: 'Ctrl + 滚轮', scZoom: '双指缩放',
       scKeysTitle: '快捷键', scPin: '窗口置顶 / 取消置顶', scSwitch: '切换 Android 设备', scSettings: '打开设置',
@@ -96,27 +93,23 @@
       priv1Title: '账号与数据收集', priv1Body: '不在同一网络时，DD远程 通过你的 Tailscale 账号让设备互相找到；同一 Wi‑Fi 下可以不登录。DD远程 不收集你的画面、操作或个人信息。',
       priv2Title: '设备间端到端加密传输', priv2Body: '画面和操作在 Android 设备与已配对的控制端之间端到端加密传输。',
       priv3Title: '用到的外部网络服务', priv3Body: '跨网连接使用 Tailscale 服务或公共中继来让设备相互找到，服务会处理网络地址。建立直连时，会向公共 STUN 服务器（哔哩哔哩、Cloudflare、Google）查询公网地址，它们看不到画面和操作。',
-      priv4Title: '保存在本地的内容', priv4Body: '配对令牌和已信任的安全校验码只保存在你自己的设备上，取消配对或移除信任后立即清除。',
+      priv4Title: '保存在本地的内容', priv4Body: '配对令牌和已确认的证书指纹只保存在你自己的设备上，取消配对或移除信任后立即清除。',
       controllerDevice: '当前控制端',
     },
     en: {
       brand: 'DD-Remote', connecting: 'Connecting', connected: 'Connected', disconnected: 'Disconnected · retrying',
       navConnecting: 'Connecting', navReconnecting: 'Reconnecting', navOffline: 'Offline',
-      pairTitle: 'Pair this device', pairHelp: 'On your Android device, open DD-Remote and tap Add a device. Confirm the verification code, then enter the 6-digit code.',
-      pairCode: '6 digits', pairCodeAria: '6-digit pairing code', pair: 'Pair', pairing: 'Pairing…',
-      pairWrong: n => `Wrong code. ${n} ${n === 1 ? 'try' : 'tries'} left.`, pairUsedUp: 'Wrong 3 times, so this code no longer works. Tap New code on the Android device.',
-      pairExpired: 'This code has expired. Tap New code on the Android device.', pairNoCode: 'There is no open pairing code. Tap Add a device on your Android device.',
-      pairKeyLabel: 'Verification code', pairKeyHint: 'Confirm this code matches your Android device before entering the pairing code.',
-      pairKeyMismatch: 'Android device verification code mismatch — pairing was blocked.',
-      pinVerifiedNote: 'Confirmed as your Android device',
-      lockTitle: 'Enter the access password to continue', lockHelp: 'The password is set on the Android device and can only be changed there.', thisPhoneTitle: 'This Android device',
-      lockField: 'Access password', unlock: 'Unlock', unlocking: 'Unlocking…',
+      pairTitle: 'Pair this device', pairHelp: 'Open the Add a device pairing page on the Android device, then enter its access password.',
+      pairPassword: 'Access password', pair: 'Pair', pairing: 'Pairing…',
+      pairKeyLabel: 'Certificate fingerprint', pairKeyHint: 'Confirm this fingerprint matches the full fingerprint shown on the Android device before pairing.',
+      pairKeyMismatch: 'Android device certificate fingerprint mismatch — pairing was blocked.',
+      pairWindowClosed: 'The pairing page is not open on the Android device or its window expired. Reopen it there.',
+      pairPasswordRequired: 'Enter the access password of the Android device.', pairWrongPassword: 'Wrong access password. Try again.',
+      pairThrottled: wait => `Too many attempts. Try again in ${wait}.`, pairUnavailable: 'The Android device cannot check the password right now.',
+      trustRevoked: 'This controller was removed by the Android device. Pair again.', pinVerifiedNote: 'Confirmed as your Android device',
+      thisPhoneTitle: 'This Android device', showPassword: 'Show password', hidePassword: 'Hide password',
       showPassword: 'Show password', hidePassword: 'Hide password',
-      lockWrong: n => `Wrong password. ${n} more wrong ${n === 1 ? 'try' : 'tries'} and this controller is removed.`,
-      lockWait: (wait, n) => `Wrong password. Try again in ${wait}. ${n} more wrong ${n === 1 ? 'try' : 'tries'} and this controller is removed.`,
       waitSec: n => `${n} s`, waitMin: n => `${n} min`,
-      lockRemoved: 'Too many wrong access passwords, so the Android device removed this controller. Tap Add a device on your Android device to pair again.',
-      lockFailed: 'Could not unlock. Check the network and try again.',
       linkEnded: 'This connection was ended on the Android device', linkEndedWhy: 'Tap Reconnect when you need it.', reconnect: 'Reconnect',
       inUseTitle: n => `${n || 'Another device'} is using this Android device`, inUseWhy: n => `If you continue, ${n || 'the other device'} will be disconnected. Only one device can use it at a time.`,
       takenOverTitle: n => `${n || 'Another device'} is now using this Android device`, takenOverWhy: 'Disconnected here. Tap Use here when you need it; the other device will be disconnected.',
@@ -130,7 +123,7 @@
       tasksFailed: 'Could not load tasks.', taskClose: 'Close', taskCloseLabel: n => `Close ${n}`, taskOpenLabel: n => `Switch to ${n}`, taskOpenFailed: 'Could not switch to this app. Try again.', taskCloseFailed: 'Could not close the app. Try again.',
       tasksClear: 'Clear all', tasksClearing: 'Closing apps…', tasksClearFailed: 'Some apps could not be closed. Try again.',
       qOriginal: 'Original', qUltra: 'Ultra', qHigh: 'High', qSmooth: 'Smooth',
-      pairFailed: 'Pairing did not work. Make a new code on the Android device and try again.', tooManyRequests: 'Too many attempts. Please try again shortly.',
+      pairFailed: 'Pairing did not work. Check that the pairing page is open on the Android device and try again.', tooManyRequests: 'Too many attempts. Please try again shortly.',
       operationFailed: 'The action did not complete. Check the virtual screen or allowlist.',
       sessionLost: 'Connection lost. Reconnecting.', noApps: 'No apps allowed on the Android device yet',
       devicesTitle: 'Android device', current: 'Current', allPhones: 'All Android devices', deviceHome: 'Back to device list', online: 'Online', offline: 'Offline',
@@ -141,7 +134,7 @@
       stabExcellent: 'Excellent', stabGood: 'Stable', stabFair: 'Fair', stabPoor: 'Unstable',
       qualityFoot: 'Original is the sharpest; Smooth holds up best on a slow network. When the network gets worse, frame rate and bitrate adapt automatically.', custom: 'Custom',
       widthAria: 'Width', heightAria: 'Height', widthPh: 'W', heightPh: 'H',
-      forgetFoot: 'This controller then needs a new pairing code to reach this Android device again.', retry: 'Try again', thisPhone: 'this Android device',
+      forgetFoot: 'This controller then needs to pair with this Android device again.', retry: 'Try again', thisPhone: 'this Android device',
       linkConnecting: n => n ? `Connecting to ${n}` : 'Connecting to Android device', linkOpening: 'Opening the virtual screen', linkLost: 'Connection lost, reconnecting',
       linkEngineAccess: 'The Android device needs permission again', linkEngineAccessHelp: 'The device is online, but DD-Remote cannot get its system permission yet (wireless debugging, Shizuku or root), so there is no picture. Open DD-Remote on the device to grant it; the picture appears by itself afterwards.',
       linkEngine: 'The Android device is restarting its remote service', linkEngineHelp: 'Waiting for the virtual screen. If it stalls, check the system permission on the Android device.',
@@ -164,6 +157,7 @@
       fitScreen: 'Fit this screen', fitNote: "The virtual screen takes this device's screen shape and size, so the picture fills the space above the bar and turns when this device turns.",
       landscapeNote: 'Landscape uses common tablet sizes (16:10, 800dp smallest width), so apps show their large-screen layouts. Apps that read the layout only at launch switch after you close and reopen them from Task manager.',
       orientation: 'Orientation', portrait: 'Portrait', landscape: 'Landscape', apply: 'Apply',
+      autoOrientation: 'Rotate with apps', autoOrientationNote: 'Turns the remote picture to match the foreground app. Phones go immersive landscape; computers and Macs only change the picture shape, never full screen. Turn off to keep a manual fixed resolution.',
       wallpaper: 'Virtual desktop', wpTitle: 'Wallpaper', homeLayout: 'Layout', homeGrid: 'Icons', homeList: 'List', homeMore: 'More apps',
       homeLayoutFoot: 'List shows every app A to Z, like an app library. Applies to the desktop on this controller.', wallpaperNote: "Shown on the Android device's separate virtual home screen.",
       wpCobalt: 'Cobalt', wpObsidian: 'Obsidian', wpAurora: 'Aurora', wpIris: 'Iris', wpSunset: 'Sunset', wpGlacier: 'Glacier',
@@ -181,7 +175,7 @@
       aboutTitle: 'About', aboutTagline: "Secure remote access to your Android device", aboutVersion: v => v ? `Version ${v}` : '', updateCheck: 'Check for updates',
       website: 'Website', sourceCode: 'Source code', privacyTitle: 'Privacy policy', shortcutsTitle: 'Controls & shortcuts', licensesTitle: 'Open-source licenses',
       homeSearch: 'Search apps', homeEmpty: 'No apps selected yet. Choose allowed apps on the Android device.', homeNoMatch: 'No app matches',
-      advancedTitle: 'Advanced', lockScreen: 'Lock', lockedTitle: 'Locked', unlockFailed: 'Not unlocked. Try again.',
+      advancedTitle: 'Advanced',
       scTouchTitle: 'Mouse & trackpad', scRightClick: 'Right-click / mouse Back button', scBack: 'Back',
       scWheel: 'Scroll wheel / two-finger scroll', scScroll: 'Scroll', scPinch: 'Ctrl + scroll', scZoom: 'Pinch zoom',
       scKeysTitle: 'Keyboard shortcuts', scPin: 'Keep window on top', scSwitch: 'Switch Android device', scSettings: 'Settings',
@@ -190,7 +184,7 @@
       priv1Title: 'Account and data collection', priv1Body: 'On different networks, DD-Remote uses your Tailscale account so your devices can find each other; on the same Wi‑Fi no sign-in is needed. DD-Remote does not collect your screen, input or personal data.',
       priv2Title: 'End-to-end encrypted between your devices', priv2Body: 'Screen video and input are end-to-end encrypted between the Android device and the paired controller.',
       priv3Title: 'External network services used', priv3Body: 'Cross-network connections use Tailscale services or a public relay to help devices find each other. These services process network addresses. To set up a direct connection, public STUN servers (Bilibili, Cloudflare and Google) are asked for public addresses; they never see the screen or input.',
-      priv4Title: 'Stored locally', priv4Body: 'Pairing tokens and trusted verification codes stay only on your devices and are deleted as soon as you unpair or remove trust.',
+      priv4Title: 'Stored locally', priv4Body: 'Pairing tokens and confirmed certificate fingerprints stay only on your devices and are deleted as soon as you unpair or remove trust.',
       controllerDevice: 'This controller',
     }
   };
@@ -210,7 +204,7 @@
   const EDGE_SAMPLES = 16, EDGE_BLACK = { css: 'rgb(0, 0, 0)', luma: 0 };
   let customWallpapers = [];
   let settingsPage = 'root';
-  let phoneName = '', phoneModel = '', phoneNamed = false, phoneHasPassword = false;
+  let phoneName = '', phoneModel = '', phoneNamed = false;
   let localHomeShown = false, localHomeLeaving = false, phoneHome = false, homeModuleReady = false;
   let homeLayout = 'grid';
   try { homeLayout = localStorage.getItem('dd-remote-home-layout') === 'list' ? 'list' : 'grid'; } catch (_) {}
@@ -250,7 +244,7 @@
   function maybeShowDeskIntro() {
     const panel = $('desk-intro');
     if (deskIntroOff || deskIntroShown || !panel) return;
-    if (stopped || workspace.hidden === true || screenLocked || drawer.hidden === false || tasksSheet.hidden === false) return;
+    if (stopped || workspace.hidden === true || drawer.hidden === false || tasksSheet.hidden === false) return;
     deskIntroShown = true;
     panel.hidden = false;
     $('desk-intro-ok')?.focus({ preventScroll: true });
@@ -330,7 +324,7 @@
     } catch (_) {}
   }
   tellHost({ type: 'hello' });
-  const pairPanel = $('pair-panel'), lockPanel = $('lock-panel'), workspace = $('workspace'), badge = $('connection'),
+  const pairPanel = $('pair-panel'), workspace = $('workspace'), badge = $('connection'),
         streamBadge = $('stream-mode'), screen = $('screen'),
         canvas = $('video-canvas'), ctx = canvas.getContext('2d'),
         leakBanner = $('leak-banner'), fpsLabel = $('fps-label'),
@@ -452,8 +446,6 @@
   if (!framed) {
     try { token = localStorage.getItem('dd-remote-token') || ''; } catch (_) {}
   }
-  // What the phone gave for its access password. Kept in memory only, so opening the page again asks again.
-  let unlockGrant = '';
   function saveToken(value) {
     token = value;
     if (framed) tellHost({ type: 'token', token: value });
@@ -490,7 +482,7 @@
   function setServerPin(hex) {
     const clean = String(hex || '').replace(/[^0-9a-f]/gi, '').toLowerCase();
     serverPin = clean.length === 64 ? clean : '';
-    const formatted = serverPin ? serverPin.slice(0, 12).toUpperCase().replace(/(.{4})(?=.)/g, '$1-') : '';
+    const formatted = serverPin ? (serverPin.match(/.{1,8}/g) || []).join(' ').toUpperCase() : '';
     const box = $('pair-key'), val = $('pair-key-value');
     if (box && val) {
       val.textContent = formatted;
@@ -891,36 +883,7 @@
     }
   }
 
-  let lockCooldownTimer = 0, lockCooldownUntil = 0, lockTriesLeft = 0;
-  function clearLockCooldown() {
-    clearInterval(lockCooldownTimer);
-    lockCooldownTimer = 0;
-    lockCooldownUntil = 0;
-    const btn = $('unlock');
-    if (btn) btn.disabled = false;
-  }
-
-  function startLockCooldown(ms, triesLeft) {
-    clearLockCooldown();
-    if (!ms || ms <= 0) return;
-    lockCooldownUntil = Date.now() + ms;
-    lockTriesLeft = triesLeft;
-    const paint = () => {
-      const left = lockCooldownUntil - Date.now();
-      if (left <= 0) {
-        clearLockCooldown();
-        $('lock-error').textContent = '';
-        return;
-      }
-      $('unlock').disabled = true;
-      $('lock-error').textContent = words.lockWait(waitText(left), lockTriesLeft);
-    };
-    paint();
-    lockCooldownTimer = setInterval(paint, 1000);
-  }
-
-  function showPair() {
-    clearLockCooldown();
+  function showPair(messageKey) {
     closeTasks();
     tellHost({ type: 'pair' });
     linkKind = null;
@@ -931,42 +894,11 @@
     canvas.hidden = true;
     closeTransport();
     workspace.hidden = true;
-    lockPanel.hidden = true;
     pairPanel.hidden = false;
+    $('pair-password').value = '';
+    $('pair-error').textContent = messageKey ? words[messageKey] || words.pairFailed : '';
     state(words.disconnected);
-    focusAfterEntrance(pairPanel, 'pair-code');
-  }
-
-  // The phone has an access password: nothing is shown or sent until it is given.
-  function showLock(status) {
-    clearLockCooldown();
-    closeTasks();
-    tellHost({ type: 'pair' });
-    linkKind = null;
-    stopped = true;
-    engineRecovering = false;
-    hasRenderedFrame = false;
-    canvas.hidden = true;
-    unlockGrant = '';
-    closeTransport();
-    workspace.hidden = true;
-    pairPanel.hidden = true;
-    lockPanel.hidden = false;
-    renderLockDevice();
-    const pw = $('lock-password');
-    if (pw) {
-      pw.type = 'password';
-      if (typeof status?.numeric === 'boolean') pw.inputMode = status.numeric ? 'numeric' : 'text';
-    }
-    const eye = $('lock-toggle');
-    if (eye) {
-      eye.setAttribute('aria-pressed', 'false');
-      eye.setAttribute('aria-label', words.showPassword);
-    }
-    if (status && status.retryAfterMs > 0) startLockCooldown(status.retryAfterMs, status.triesLeft);
-    else $('lock-error').textContent = status ? lockMessage(status) : '';
-    state(words.disconnected);
-    focusAfterEntrance(lockPanel, 'lock-password');
+    focusAfterEntrance(pairPanel, 'pair-password');
   }
 
   // A field focused while its card is still sliding in gets its cursor drawn where the card started (WebKit), so
@@ -980,85 +912,78 @@
     }, 0);
   }
 
-  // The lock screen names the device being opened, like a sign-in page names the account.
-  let lockArt = '';
-  function renderLockDevice() {
-    const name = $('lock-name');
-    if (name) name.textContent = phoneName ? withModel(phoneName, phoneModel) : words.thisPhoneTitle;
-    const art = $('lock-art');
-    if (art) art.className = `device-art lg art-${WALLPAPER_PRESETS.includes(lockArt) ? lockArt : 'cobalt'}`;
-  }
-
   function waitText(ms) {
     const s = Math.ceil(ms / 1000);
     return s < 60 ? words.waitSec(s) : words.waitMin(Math.ceil(s / 60));
   }
 
-  function lockMessage(s) {
-    if (s.retryAfterMs > 0) return words.lockWait(waitText(s.retryAfterMs), s.triesLeft);
-    if (s.error === 'wrong_password') return words.lockWrong(s.triesLeft);
-    return '';
-  }
-
-  // Asks the phone whether it wants a password before connecting.
+  // Paired controllers authenticate with their device token; revoked or invalid tokens ask for pairing again.
   async function openPhone() {
-    let lock = null;
-    try {
-      const response = await fetch('/api/lock', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
-      if (response.status === 401) { saveToken(''); showPair(); return; }
-      if (response.ok) lock = await response.json();
-    } catch (_) {}
-    phoneHasPassword = !!lock?.required;
-    if (typeof updateLockButton === 'function') updateLockButton();
-    if (lock && lock.required && !unlockGrant) showLock(lock);
-    else start();
+    start();
   }
 
-  async function unlock() {
-    const password = $('lock-password').value;
-    const btn = $('unlock');
-    if (!password || btn.disabled) return;
+  async function pair(password) {
+    password = String(password || '');
+    if (!password) { $('pair-error').textContent = words.pairPasswordRequired; return; }
+    const btn = $('pair');
     btn.disabled = true;
-    btn.textContent = words.unlocking;
-    $('lock-error').textContent = '';
-    let coolingDown = false;
+    btn.textContent = words.pairing;
+    $('pair-error').textContent = '';
     try {
-      const send = () => fetch('/api/unlock', {
+      if (!serverPin) {
+        const keyResponse = await fetch('/api/pair/key', { cache: 'no-store' });
+        if (keyResponse.ok) {
+          const info = await keyResponse.json().catch(() => ({}));
+          if (info.pin) setServerPin(info.pin);
+        }
+      }
+      if (!serverPin) {
+        const error = Error('pairing');
+        error.code = 'key_mismatch';
+        throw error;
+      }
+      const body = { action: 'pair', expectedKey: serverPin, password, via: 'ip', device: await describeDevice() };
+      const response = await fetch('/api/pair', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
         cache: 'no-store'
       });
-      let response = await send();
-      // 502 means the desktop app reached no live server on the Android device (it just restarted), so the
-      // password was never checked; the desktop app has dropped the stale connection, and one more try gets through.
-      if (response.status === 502) response = await send();
-      let body = {};
-      try { body = await response.json(); } catch (_) {}
-      $('lock-password').value = '';
-      if (response.ok) {
-        clearLockCooldown();
-        unlockGrant = body.grant || '';
-        start();
-      } else if (response.status === 401) {
-        saveToken('');
-        showPair();
-        if (body.reason === 'too_many_tries') $('pair-error').textContent = words.lockRemoved;
-      } else if (body.retryAfterMs > 0) {
-        coolingDown = true;
-        startLockCooldown(body.retryAfterMs, body.triesLeft);
-      } else {
-        $('lock-error').textContent = lockMessage(body) || words.lockFailed;
+      const reply = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = Error(reply.error || 'pairing');
+        error.code = reply.error || '';
+        error.retryAfterMs = reply.retryAfterMs || 0;
+        throw error;
       }
-    } catch (_) {
-      $('lock-error').textContent = words.lockFailed;
+      const paired = reply;
+      token = paired.token;
+      if (!token) throw Error('pairing');
+      saveToken(token);
+      if (paired.phoneName) tellHost({ type: 'phone_info', name: paired.phoneName, model: paired.phoneModel });
+      $('pair-password').value = '';
+      openPhone();
+    } catch (error) {
+      showPair();
+      const wait = error.retryAfterMs > 0 ? waitText(error.retryAfterMs) : '';
+      $('pair-error').textContent = error.code === 'wrong_password' ? words.pairWrongPassword
+        : error.code === 'password_required' ? words.pairPasswordRequired
+        : error.code === 'password_throttled' || error.code === 'request_throttled' ? words.pairThrottled(wait || waitText(5000))
+        : error.code === 'pairing_window_closed' || error.code === 'pairing_window_expired' ? words.pairWindowClosed
+        : error.code === 'pairing_unavailable' ? words.pairUnavailable
+        : error.code === 'key_mismatch' ? words.pairKeyMismatch
+        : error.status === 401 || error.status === 403 ? words.trustRevoked
+        : words.pairFailed;
     } finally {
-      btn.textContent = words.unlock;
-      if (!coolingDown) btn.disabled = false;
+      btn.textContent = words.pair;
+      btn.disabled = false;
     }
   }
 
   function closeTransport() {
+    clearAutoPending();
+    if (autoLastOrientation) { autoLastOrientation = ''; tellNativeOrientation('restore'); }
+    autoBaseline = null;
     previewRequest?.abort();
     previewRequest = null;
     lastPreviewAt = -Infinity;
@@ -1099,10 +1024,9 @@
   }
 
   async function api(path, method = 'GET', body, signal) {
-    const requestToken = token, requestGrant = unlockGrant;
-    const currentAuth = () => token === requestToken && unlockGrant === requestGrant && !signal?.aborted;
+    const requestToken = token;
+    const currentAuth = () => token === requestToken && !signal?.aborted;
     const headers = { Authorization: 'Bearer ' + requestToken };
-    if (requestGrant) headers['X-DD-Unlock'] = requestGrant;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(path, {
       method, headers, signal,
@@ -1112,7 +1036,7 @@
     if (response.status === 401) {
       if (currentAuth()) {
         saveToken('');
-        showPair();
+        showPair('trustRevoked');
       }
       throw Error('unauthorized');
     }
@@ -1120,7 +1044,6 @@
       let failure = {};
       try { failure = await response.json() || {}; } catch (_) {}
       const detail = failure.error || '';
-      if (response.status === 403 && detail === 'locked' && currentAuth()) showLock();
       const error = Error(detail || words.operationFailed);
       error.status = response.status;
       error.code = detail;
@@ -1128,59 +1051,6 @@
       throw error;
     }
     return response;
-  }
-
-  async function pair(code, via = 'code') {
-    code = String(code || '').replace(/\D/g, '');
-    if (!code) return;
-    const btn = $('pair');
-    btn.disabled = true;
-    btn.textContent = words.pairing;
-    $('pair-error').textContent = '';
-    try {
-      if (!serverPin) {
-        const error = Error('pairing');
-        error.status = 403;
-        error.reason = 'key_mismatch';
-        throw error;
-      }
-      const body = { code, via, expectedKey: serverPin, device: await describeDevice() };
-      const response = await fetch('/api/pair', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        cache: 'no-store'
-      });
-      if (!response.ok) {
-        let refusal = {};
-        try { refusal = await response.json(); } catch (_) {}
-        const error = Error('pairing');
-        error.status = response.status;
-        error.reason = refusal.reason;
-        error.triesLeft = refusal.triesLeft;
-        throw error;
-      }
-      const paired = await response.json();
-      token = paired.token;
-      if (!token) throw Error('pairing');
-      saveToken(token);
-      if (paired.phoneName) tellHost({ type: 'phone_info', name: paired.phoneName, model: paired.phoneModel });
-      $('pair-code').value = '';
-      openPhone();
-    } catch (error) {
-      console.error('pairing failed', error);
-      showPair();
-      $('pair-error').textContent = error.status === 429 ? words.tooManyRequests
-        : error.reason === 'wrong_code' ? words.pairWrong(error.triesLeft)
-        : error.reason === 'key_mismatch' ? words.pairKeyMismatch
-        : error.reason === 'used_up' ? words.pairUsedUp
-        : error.reason === 'expired' ? words.pairExpired
-        : error.reason === 'no_code' ? words.pairNoCode
-        : words.pairFailed;
-    } finally {
-      btn.textContent = words.pair;
-      btn.disabled = false;
-    }
   }
 
   async function renderJpegBlob(blob, transport, socket = null) {
@@ -1768,11 +1638,14 @@
         }
         setDisplaySize(msg.width, msg.height);
         if (msg.type === 'status') scheduleFit();
+        let homeVisible = false;
         if (typeof msg.home === 'boolean') {
           const top = typeof msg.topComponent === 'string' ? msg.topComponent : '';
           const topIsApp = !!top && !top.endsWith('/.VirtualHomeActivity') && !top.endsWith('/com.ybblab.ddremote.VirtualHomeActivity');
-          setPhoneHome(msg.home && !topIsApp);
+          homeVisible = msg.home && !topIsApp;
+          setPhoneHome(homeVisible);
         }
+        if (msg.type === 'status') noteOrientationHint(msg.orientationHint, homeVisible, typeof msg.home === 'boolean');
         if (msg.type === 'display_result') { $('error').textContent = msg.ok ? '' : words.sizeFailed; if (!msg.ok) setTimeout(() => { $('error').textContent = ''; }, 4000); }
       }
       if (msg.type === 'video_config') {
@@ -1781,7 +1654,7 @@
       }
       if (msg.type === 'ended_by_phone') { endedByPhone(); return; }
       if (msg.type === 'taken_over') { endedByPhone('taken_over', msg.by || ''); return; }
-      if (msg.type === 'locked') { showLock(); return; }
+      if (msg.type === 'locked') { showPair('trustRevoked'); return; }
       if (msg.type === 'error' && msg.error === 'not_authorized') {
         token = '';
         saveToken('');
@@ -1808,7 +1681,7 @@
       }
       if (msg.type === 'keyboard_requested') {
         // An editor on the phone took focus, as a tap on a text field does: open this device's keyboard for it.
-        if (workspace.hidden || screenLocked || engineRecovering || !$('settings').hidden ||
+        if (workspace.hidden || engineRecovering || !$('settings').hidden ||
             workspace.classList.contains('home-active')) return;
         if (nativeKeyboard) {
           if (nativeKeyboardShown) layoutKeyboard(); // Focus moved to another field with the keyboard still up.
@@ -2096,7 +1969,7 @@
         preferH264 = true;
         temporaryJpeg = false;
       }
-      socket.send(JSON.stringify({ type: 'auth', token, unlock: unlockGrant, resumeSession, video: preferH264 ? 'h264' : 'jpeg',
+      socket.send(JSON.stringify({ type: 'auth', token, resumeSession, video: preferH264 ? 'h264' : 'jpeg',
         takeover: takeover || undefined }));
     };
 
@@ -2165,7 +2038,7 @@
       return;
     }
     if (code === 4003) { endedByPhone(); return; }
-    if (code === 4004) { showLock(); return; }
+    if (code === 4004) { showPair('trustRevoked'); return; }
     // One controller uses the phone at a time: another is using it (4005), or another took it over (4006).
     if (code === 4005) { endedByPhone('in_use', nameInReason(reason)); return; }
     if (code === 4006) { endedByPhone('taken_over', nameInReason(reason)); return; }
@@ -2222,7 +2095,7 @@
       const response = await api('/api/frame', 'GET', undefined, request.signal);
       bitmap = await decodeImageBlob(await response.blob());
       const source = bitmap.image || bitmap;
-      if (request.signal.aborted || ws !== socket || !live() || engineRecovering || screenLocked ||
+      if (request.signal.aborted || ws !== socket || !live() || engineRecovering ||
           generation !== homeVideoGeneration || (localHomeShown && !localHomeLeaving)) return;
       if (checkBlack ? !preferH264 || blackSince === null || !isBlackPicture(canvas) || isBlackPicture(source)
                      : lastPaintAt !== previousPaint) return;
@@ -2290,12 +2163,12 @@
   }
 
   function start() {
+    resetAutoSession();
     stopped = false;
     wsOpenedOnce = false;
     wsConsecutiveFails = 0;
     reportedBarHeight = 0;
     pairPanel.hidden = true;
-    lockPanel.hidden = true;
     workspace.hidden = false;
     leakBanner.hidden = true;
     state(words.connecting);
@@ -2304,25 +2177,11 @@
     connectWebSocket();
   }
 
-  $('pair').addEventListener('click', () => pair($('pair-code').value));
-  $('pair-code').addEventListener('keydown', e => { if (e.key === 'Enter') pair(e.currentTarget.value); });
-  // Six digits typed or pasted are enough; pairing starts by itself.
-  $('pair-code').addEventListener('input', e => {
-    const digits = e.currentTarget.value.replace(/\D/g, '').slice(0, 6);
-    e.currentTarget.value = digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
-    if (digits.length === 6 && !$('pair').disabled) pair(digits);
+  $('pair-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!$('pair').disabled) pair($('pair-password').value);
   });
-  $('unlock').addEventListener('click', unlock);
-  $('lock-password').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
-  $('lock-toggle')?.addEventListener('click', () => {
-    const pw = $('lock-password'), btn = $('lock-toggle');
-    if (!pw || !btn) return;
-    const shown = pw.type === 'text';
-    pw.type = shown ? 'password' : 'text';
-    btn.setAttribute('aria-pressed', String(!shown));
-    btn.setAttribute('aria-label', shown ? words.showPassword : words.hidePassword);
-    pw.focus?.();
-  });
+  $('pair-password').addEventListener('input', () => { $('pair-error').textContent = ''; });
   const confirmDialog = $('confirm-dialog');
   let confirmAction = null;
   function closeConfirm(restoreFocus = false) {
@@ -2351,7 +2210,6 @@
   $('forget').addEventListener('click', () => {
     openConfirm(() => {
       toggleSettings(false);
-      unlockGrant = '';
       token = '';
       saveToken('');
       showPair();
@@ -2395,7 +2253,6 @@
   }
 
   function sendTouch(action, idx, time) {
-    if (screenLocked) return;
     if (action === 0 || !isChannelOpen(gestureChannel)) gestureChannel = inputChannel();
     if (!gestureChannel) return;
     const pts = [...fingers.values()].map(f => ({ id: f.slot, x: f.x, y: f.y }));
@@ -2703,7 +2560,6 @@
   }
 
   function sendKeyEv(code, down, meta, repeat, channel = inputChannel()) {
-    if (screenLocked) return;
     out.send(JSON.stringify({ type: 'keyev', key: code, down, meta, repeat: repeat || 0 }), isChannelOpen(channel) ? channel : inputChannel());
   }
 
@@ -2728,12 +2584,12 @@
     composeText = text.slice(0, TEXT_PART).replace(/[\uD800-\uDBFF]$/u, '');
     const message = JSON.stringify({ type: 'compose', text: composeText });
     if (!composeText) {
-      if (remoteComposition && !screenLocked) out.send(message);
+      if (remoteComposition) out.send(message);
       remoteComposition = false;
       hideLocalComposition();
       return;
     }
-    if (hostComposes && !screenLocked && out.send(message)) {
+    if (hostComposes && out.send(message)) {
       remoteComposition = true;
     } else {
       hostComposes = false;
@@ -2981,7 +2837,7 @@
     return box.width >= box.height ? { w: long, h: short, dpi } : { w: short, h: long, dpi };
   }
   function applyFit() {
-    if (!fitScreen || !live() || keyboardInset > 0) return;
+    if (!fitScreen || autoOrientation || !live() || keyboardInset > 0) return;
     // Space taken from the bottom alone (the on-screen keyboard, also while it slides away) leaves the virtual
     // screen as it is; turning this device always changes the width, and the space coming back fits again.
     const box = stage.getBoundingClientRect();
@@ -3000,7 +2856,7 @@
     sendDisplay(size.w, size.h, size.dpi);
   }
   function scheduleFit() {
-    if (!fitScreen) return;
+    if (!fitScreen || autoOrientation) return;
     clearTimeout(fitTimer);
     fitTimer = setTimeout(applyFit, 350);
   }
@@ -3048,15 +2904,133 @@
     const dispSum = $('display-summary');
     if (dispSum) dispSum.textContent = `${displayW} × ${displayH} · ${landscapeNow ? words.landscape : words.portrait}`;
   }
-  function sendDisplay(w, h, dpi) {
+  function sendDisplay(w, h, dpi, temporary = false) {
     if (!live()) return;
-    out.send(JSON.stringify({ type: 'display', width: w, height: h, dpi: dpi || 0 }));
+    out.send(JSON.stringify({ type: 'display', width: w, height: h, dpi: dpi || 0, temporary }));
   }
-  function resetDisplay() {
-    if (live()) out.send(JSON.stringify({ type: 'display', reset: true }));
+  function resetDisplay(temporary = false) {
+    if (live()) out.send(JSON.stringify({ type: 'display', reset: true, temporary }));
   }
+  // ---- automatic orientation: follows the reliable foreground activity hint without trusting rotation guesses.
+  const AUTO_ORIENT_KEY = 'dd-remote-auto-orientation';
+  let autoOrientation = true;
+  try { autoOrientation = localStorage.getItem(AUTO_ORIENT_KEY) !== '0'; } catch (_) {}
+  let orientationHint = 'unknown';
+  let autoBaseline = null; // { w, h, dpi, fit } from before the first automatic temporary resize
+  let autoLastOrientation = '';
+  let autoPendingOrientation = '';
+  let orientationTimer = 0;
+
+  function updateAutoOrientationButton() {
+    const btn = $('auto-orientation');
+    if (!btn) return;
+    btn.setAttribute('aria-checked', String(autoOrientation));
+  }
+  function tellNativeOrientation(value) {
+    tellHost({ type: 'orientation', value });
+  }
+  function noteOrientationHint(hint, homeVisible, hasHomeFlag) {
+    if (!live() || workspace.hidden) return;
+    let normalized = hint === 'landscape' || hint === 'portrait' || hint === 'home' ? hint : '';
+    if (hasHomeFlag && homeVisible) normalized = 'home';
+    if (!normalized || normalized === 'unknown') return; // unknown keeps the last reliable orientation
+    orientationHint = normalized;
+    if (!autoOrientation) return;
+    const target = normalized === 'landscape' ? 'landscape' : 'portrait';
+    if (target === autoLastOrientation && target === autoPendingOrientation) return;
+    autoPendingOrientation = target;
+    clearTimeout(orientationTimer);
+    if (target === autoLastOrientation) return;
+    orientationTimer = setTimeout(() => {
+      orientationTimer = 0;
+      if (!live() || !autoOrientation || workspace.hidden) return;
+      applyAutoOrientation(autoPendingOrientation);
+    }, 420);
+  }
+  function autoTargetSize(target) {
+    if (!autoBaseline) return null;
+    const w = evenInt(autoBaseline.w), h = evenInt(autoBaseline.h);
+    if (w < 2 || h < 2) return null;
+    const long = Math.max(w, h), short = Math.min(w, h);
+    return target === 'landscape' ? { w: long, h: short, dpi: autoBaseline.dpi || displayDpi || 0 }
+      : { w: short, h: long, dpi: autoBaseline.dpi || displayDpi || 0 };
+  }
+  function applyAutoOrientation(target) {
+    if (!live() || !autoOrientation || (target !== 'landscape' && target !== 'portrait')) return;
+    if (!autoBaseline) autoBaseline = { w: displayW, h: displayH, dpi: displayDpi || 0, fit: fitScreen };
+    const size = autoTargetSize(target);
+    if (!size) return;
+    autoLastOrientation = target;
+    autoPendingOrientation = '';
+    tellNativeOrientation(target);
+    const matches = (displayW > displayH) === (target === 'landscape')
+      && Math.abs(displayW - size.w) <= 2 && Math.abs(displayH - size.h) <= 2
+      && (!size.dpi || Math.abs((displayDpi || 0) - size.dpi) <= 4);
+    if (!matches) sendDisplay(size.w, size.h, size.dpi, true);
+  }
+  function clearAutoPending() {
+    clearTimeout(orientationTimer);
+    orientationTimer = 0;
+    autoPendingOrientation = '';
+  }
+  function setAutoOrientation(enabled, restore = true) {
+    enabled = !!enabled;
+    const changed = autoOrientation !== enabled;
+    autoOrientation = enabled;
+    try { localStorage.setItem(AUTO_ORIENT_KEY, enabled ? '1' : '0'); } catch (_) {}
+    updateAutoOrientationButton();
+    updateSizeControls();
+    if (!enabled) {
+      clearAutoPending();
+      tellNativeOrientation('restore');
+      const baseline = autoBaseline;
+      autoBaseline = null;
+      autoLastOrientation = '';
+      if (restore && changed && live()) {
+        if (baseline && baseline.fit && touchController) {
+          fitAsked = ''; fitBox = null; scheduleFit();
+        } else if (baseline) {
+          sendDisplay(baseline.w, baseline.h, baseline.dpi, true);
+        }
+      }
+    } else if (live()) {
+      autoBaseline = { w: displayW, h: displayH, dpi: displayDpi || 0, fit: fitScreen };
+      if (orientationHint !== 'unknown') {
+        const target = orientationHint === 'landscape' ? 'landscape' : 'portrait';
+        autoPendingOrientation = target;
+        clearTimeout(orientationTimer);
+        orientationTimer = setTimeout(() => { orientationTimer = 0; applyAutoOrientation(target); }, 420);
+      }
+    }
+  }
+  // A manual resolution choice always wins and turns automatic rotation off, keeping the chosen size fixed.
+  function disableAutoForManualChoice() {
+    if (!autoOrientation) return;
+    clearAutoPending();
+    autoOrientation = false;
+    try { localStorage.setItem(AUTO_ORIENT_KEY, '0'); } catch (_) {}
+    autoBaseline = null;
+    autoLastOrientation = '';
+    tellNativeOrientation('restore');
+    updateAutoOrientationButton();
+  }
+  updateAutoOrientationButton();
+  $('auto-orientation')?.addEventListener('click', () => {
+    setAutoOrientation(!autoOrientation, true);
+  });
+
+  function resetAutoSession() {
+    clearAutoPending();
+    orientationHint = 'unknown';
+    autoBaseline = null;
+    autoLastOrientation = '';
+    tellNativeOrientation('restore');
+    updateAutoOrientationButton();
+  }
+
   onSeg($('res-list'), id => {
     if (!phone) return;
+    disableAutoForManualChoice();
     if (id === 'fit') { setFitScreen(true); fitAsked = ''; fitBox = null; updateSizeControls(); applyFit(); return; }
     setFitScreen(false);
     const o = resOptions(landscapeNow).find(x => x.id === id);
@@ -3066,6 +3040,7 @@
   });
   function setOrientation(landscape) {
     if (!phone || landscape === (displayW > displayH)) return;
+    disableAutoForManualChoice();
     setFitScreen(false);
     if (!landscape) { resetDisplay(); return; }
     const preset = TABLET_PRESETS[0];
@@ -3075,6 +3050,7 @@
   $('custom-apply').addEventListener('click', () => {
     const w = evenInt(parseInt($('custom-w').value, 10) || 0), h = evenInt(parseInt($('custom-h').value, 10) || 0);
     if (w < 2 || h < 2) return;
+    disableAutoForManualChoice();
     setFitScreen(false);
     sendDisplay(w, h, w > h ? tabletDpiFor(w, h) : 0);
   });
@@ -3178,7 +3154,6 @@
   const wallpaperThumbs = new Map(); // id -> object URL
   function authHeaders(extra = {}) {
     const headers = { Authorization: 'Bearer ' + token, ...extra };
-    if (unlockGrant) headers['X-DD-Unlock'] = unlockGrant;
     return headers;
   }
   function wallpaperError(text) {
@@ -3267,7 +3242,6 @@
       if (!response.ok) {
         let code = '';
         try { code = (await response.json()).error || ''; } catch (_) {}
-        if (response.status === 403 && code === 'locked') showLock();
         wallpaperError(code === 'full' ? words.wpFull : code === 'bad_image' ? words.wpBadImage : words.wpUploadFailed);
         return;
       }
@@ -3606,8 +3580,9 @@
     if (e.data.type === 'network_changed') { pathChanged(true); return; }
     if (e.data.type === 'route_changed') { relink(); return; }
     if (e.data.type === 'safe_area') { setSafeArea(e.data); return; }
+    if (e.data.type === 'immersive_landscape') { document.documentElement.classList.toggle('immersive-landscape', e.data.on === true); return; }
     if (e.data.type === 'native_keyboard_ready') { nativeKeyboard = true; return; }
-    if (e.data.type === 'native_input') { if (nativeKeyboard && !screenLocked) onNativeInput(e.data); return; }
+    if (e.data.type === 'native_input') { if (nativeKeyboard) onNativeInput(e.data); return; }
     if (e.data.type === 'phone_pin') { setServerPin(e.data.pin || ''); return; }
     if (e.data.type === 'language') { applyLang(e.data.lang || '', false); return; }
     if (e.data.type === 'version') {
@@ -3616,22 +3591,18 @@
       updateMenuSummaries();
       return;
     }
-    if (e.data.type === 'open_settings') { if (!screenLocked) toggleSettings(true); return; }
-    if (e.data.type === 'unlock_result') { unlockResult(e.data.ok === true); return; }
+    if (e.data.type === 'open_settings') { toggleSettings(true); return; }
     if (e.data.type === 'device') {
       hostDevice = e.data.device && typeof e.data.device === 'object' ? e.data.device : null;
       const platform = hostDevice?.platform;
       document.documentElement.classList.toggle('desktop', ['macos', 'windows', 'linux'].includes(platform));
       arrangeToolbar(platform);
-      updateLockButton();
       return;
     }
     if (e.data.type !== 'devices') return;
     devices = Array.isArray(e.data.phones) ? e.data.phones : [];
     currentIp = e.data.current || '';
     if (!phoneNamed && e.data.currentName) phoneName = String(e.data.currentLabel || e.data.currentName).replace(/^dd-remote-/i, '');
-    lockArt = devices.find(p => p.ip === currentIp)?.art || lockArt;
-    if (!lockPanel.hidden) renderLockDevice();
     renderDevices();
     showLink();
     showStats();
@@ -3648,67 +3619,13 @@
   });
   $('link-phones').hidden = !inApp;
   $('pair-phones').hidden = !inApp;
-  $('lock-phones').hidden = !inApp;
   const allPhonesRow = $('all-phones-row');
   if (allPhonesRow) {
     allPhonesRow.hidden = !inApp;
     allPhonesRow.addEventListener('click', () => { toggleSettings(false); tellHost({ type: 'phones' }); });
   }
 
-  // ---- lock: hides the picture and stops all input until unlocked. A device with an access password asks for it
-  // again (the phone drops this controller's grant, so the lock holds even against the page itself); otherwise the
-  // desktop app asks for this computer's owner (Touch ID or the login password).
-  const navLock = $('nav-lock'), screenLock = $('screen-lock');
-  let screenLocked = false;
-  // The apps whose window can ask for the device's owner (Touch ID, Windows Hello, the screen lock). Without
-  // one, and with no access password, a lock could not be trusted, so there is none.
-  const OWNER_CHECK = ['macos', 'windows', 'android', 'ios', 'ipados'];
-  const ownerCheck = () => inApp && (!hostDevice || OWNER_CHECK.includes(hostDevice.platform));
-  function updateLockButton() { if (navLock) navLock.hidden = !(phoneHasPassword || ownerCheck()); }
-  function lockScreen() {
-    if (phoneHasPassword) { showLock(); return; }
-    if (!ownerCheck() || !screenLock) return;
-    screenLocked = true;
-    toggleSettings(false);
-    closeTasks();
-    cancelActivePointers();
-    imeInput.blur();
-    if (nativeKeyboard) tellHost({ type: 'native_keyboard', show: false });
-    suspendSoundOutput();
-    $('screen-lock-name').textContent = phoneName ? withModel(phoneName, phoneModel) : words.thisPhoneTitle;
-    $('screen-lock-error').textContent = '';
-    screenLock.hidden = false;
-    updateStatusBar();
-    $('screen-unlock')?.focus({ preventScroll: true });
-  }
-  navLock?.addEventListener('click', lockScreen);
-  $('screen-unlock')?.addEventListener('click', () => {
-    if (!screenLocked) return;
-    $('screen-lock-error').textContent = '';
-    $('screen-unlock').disabled = true;
-    tellHost({ type: 'unlock_request' });
-  });
-  function unlockResult(ok) {
-    $('screen-unlock').disabled = false;
-    if (!screenLocked) return;
-    if (!ok) { $('screen-lock-error').textContent = words.unlockFailed; return; }
-    screenLocked = false;
-    screenLock.hidden = true;
-    pathChanged();
-    updateStatusBar();
-    $('screen')?.focus({ preventScroll: true });
-  }
-  // Nothing reaches the Android device while locked.
-  for (const type of ['keydown', 'keyup', 'pointerdown', 'wheel', 'paste', 'contextmenu', 'auxclick', 'beforeinput', 'input', 'compositionend']) {
-    window.addEventListener(type, e => {
-      if (!screenLocked || e.target?.closest?.('#screen-lock')) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }, true);
-  }
-  updateLockButton();
   $('link-cancel-phones')?.addEventListener('click', () => tellHost({ type: 'phones' }));
-  $('lock-phones').addEventListener('click', () => tellHost({ type: 'phones' }));
   $('pair-phones').addEventListener('click', () => tellHost({ type: 'phones' }));
   $('link-phones').addEventListener('click', () => tellHost({ type: 'phones' }));
   // ---- the virtual desktop, drawn here: while the Android device shows its virtual home, this page draws the same
@@ -3768,7 +3685,7 @@
   }
 
   function updateStatusBar() {
-    const sheetOpen = [drawer, tasksSheet, screenLock].some(panel => panel.hidden === false);
+    const sheetOpen = [drawer, tasksSheet].some(panel => panel.hidden === false);
     workspace.classList.toggle('sheet-open', sheetOpen);
     if (!edgeToEdge) return;
     // The sheets are always light, so the icons over them are dark.
@@ -4210,13 +4127,13 @@
   }
 
   // A mouse press or a completed touch can unlock playback.
-  const startSoundOnGesture = () => { if (!screenLocked && (live() || rtc?.ready)) ensureSoundGraph(true); };
+  const startSoundOnGesture = () => { if (live() || rtc?.ready) ensureSoundGraph(true); };
   document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') startSoundOnGesture(); }, true);
   document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') startSoundOnGesture(); }, true);
   document.addEventListener('touchend', startSoundOnGesture, true);
   document.addEventListener('keydown', startSoundOnGesture, true);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !screenLocked && (live() || rtc?.ready) && soundStarted) ensureSoundGraph(true);
+    if (!document.hidden && (live() || rtc?.ready) && soundStarted) ensureSoundGraph(true);
   });
 
   function suspendSoundOutput() {

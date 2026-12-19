@@ -8,6 +8,17 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.3]
+
+- **New pairing flow:** The 6-digit pairing code is removed. The host pairing page shows its actual `IP:port` and a QR code valid for 5 minutes. The controller scans the code or enters the IP and port manually, verifies the complete TLS certificate fingerprint, and enters the host access password once; after pairing, connections no longer ask for the password. A setting allows password-free pairing inside a trusted environment.
+- **Default port and automatic fallback:** The LAN remote port defaults to 47820 and automatically switches to a free port when occupied, with the pairing page, QR code and LAN discovery updated accordingly. Update both ends together.
+- **Automatic landscape:** Entering a landscape app adjusts the remote aspect ratio automatically. Android controllers enter immersive full-screen landscape (hiding system bars and toolbars), while desktop controllers only adjust the aspect ratio and keep manual fixed resolution controls.
+- **EasyTier networking (no TUN):** Both controller and host bundle EasyTier (automatic multi-threading, KCP proxy, QUIC proxy and private mode) with user-configured network name, secret and nodes (default port 11010). LAN direct is always tried first, then EasyTier, then the existing routed path; either side may run EasyTier alone. The network secret is stored encrypted and never logged or passed on the command line.
+- **System lock-screen/biometric verification removed:** Remote unlock no longer uses the system lock-screen password, fingerprint or face recognition.
+- The iOS package is removed; this release does not provide an iOS/iPadOS build.
+
+When upgrading from 0.3.2, update both the host and controller apps (the port and pairing flow changed). The host requires Android 13 or later and supports 64-bit `arm64-v8a` and `x86_64`. Self-signed Windows and macOS installers may trigger system warnings, and the macOS installer has not been notarized by Apple.
+
 ## [0.3.2]
 
 - Improved reachability while locked or in Doze sleep: the Android host stays reachable across idle periods and recovers video cleanly when woken.

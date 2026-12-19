@@ -56,7 +56,7 @@ class RemoteHttpServer(
     private val log: ConnectionLog,
     private val appPolicy: AppPolicyStore,
     private val rtcTransport: RtcTransport,
-    private val port: Int = PORT,
+    private val preferredPort: Int = PORT,
     private val bridgeSecret: ByteArray? = null,
     private val accountless: com.ybblab.ddremote.tailnet.TailnetManager? = null,
     /** True while the phone has no way to start its engine (wireless debugging off, Shizuku stopped...). */
@@ -69,7 +69,13 @@ class RemoteHttpServer(
 ) : AutoCloseable {
     private val displaySettings = DisplaySettings(context)
     private val displayLock = Any()
-    private val unlockAttemptLock = Any()
+    /** Actual loopback port bound for tunnel helpers; valid after [start]. */
+    @Volatile var bridgePort: Int = 0
+        private set
+    /** Actual Wi-Fi TLS listener port; 0 while no LAN listener is active. */
+    @Volatile var lanPort: Int = 0
+        private set
+    internal fun bridgeAddress(): String = "127.0.0.1:$bridgePort"
     private val assetCache = ConcurrentHashMap<String, CachedAsset>()
     @Volatile private var appliedPackages: Set<String>? = null
 
@@ -117,6 +123,7 @@ class RemoteHttpServer(
     private val lan = AtomicReference<LanListener?>()
     private val lanHandshakeSlots = Semaphore(8)
     private class LanListener(val socket: SSLServerSocket) {
+        val port: Int = socket.localPort
         val clients = ConcurrentHashMap.newKeySet<Socket>()
     }
     @Volatile private var running = false
@@ -249,6 +256,7 @@ class RemoteHttpServer(
         val component = ComponentName.unflattenFromString(status.optString("topComponent")) ?: return
         if (component.className != VirtualHomeActivity::class.java.name && !appPolicy.isPackageAllowed(component.packageName)) {
             status.remove("topComponent")
+            status.remove("orientationHint")
         }
     }
 
@@ -269,6 +277,12 @@ class RemoteHttpServer(
     private fun putDisplayInfo(status: JSONObject) {
         val homeVisible = isVirtualHomeActive(status)
         filterEngineStatus(status)
+        val hint = when {
+            homeVisible -> "home"
+            status.optString("topComponent").isEmpty() -> "unknown"
+            else -> status.optString("orientationHint").takeIf { it in setOf("landscape", "portrait", "home", "unknown") } ?: "unknown"
+        }
+        status.put("orientationHint", hint)
         status.put("custom", displaySettings.saved() != null)
             .put("home", homeVisible)
         putPhoneIdentity(status)
@@ -363,32 +377,52 @@ class RemoteHttpServer(
         released
     }
 
-    /** Resizes the running virtual screen at a controller's request and remembers the choice. */
+    /** Resizes the running virtual screen at a controller's request; temporary resizes never change saved settings. */
     private fun applyDisplay(session: WsSession, msg: JSONObject) {
         val reset = msg.optBoolean("reset")
+        val temporary = msg.optBoolean("temporary", false)
         val size = if (reset) null else displaySettings.validate(msg.optInt("width"), msg.optInt("height"), msg.optInt("dpi"))
         if (!reset && size == null) {
             session.enqueueText(JSONObject().put("type", "display_result").put("ok", false).put("error", "unsupported_size").toString())
             return
         }
         val reply: JSONObject?
-        val ok: Boolean
+        var ok: Boolean
         synchronized(displayLock) {
             if (!session.canUseSession()) return
             if (!displayActive) {
-                if (size == null) displaySettings.reset() else displaySettings.save(size)
+                if (!temporary) {
+                    if (size == null) displaySettings.reset() else displaySettings.save(size)
+                }
                 ok = ensureDisplayReady()
                 reply = runCatching { bridge.call("status").json }.getOrNull()
+                if (ok && temporary && size != null) {
+                    val command = JSONObject().put("op", "resize")
+                        .put("width", size.width).put("height", size.height)
+                    if (size.density > 0) command.put("density", size.density)
+                    val resized = runCatching { bridge.call(command).json }.getOrNull()
+                    ok = resized?.optBoolean("ok") == true
+                    if (ok) readDisplaySize()
+                    val result = (resized ?: reply ?: JSONObject()).put("type", "display_result").put("ok", ok)
+                    if (!ok && !result.has("error")) result.put("error", "resize_failed")
+                    putDisplayInfo(result)
+                    result.put("width", displayWidth).put("height", displayHeight).put("density", displayDensity)
+                    wsSessions.forEach { it.enqueueText(result.toString()) }
+                    return
+                }
             } else {
                 val command = JSONObject().put("op", "resize")
-                if (size != null) {
-                    command.put("width", size.width).put("height", size.height)
-                    if (size.density > 0) command.put("density", size.density)
+                val effective = if (reset) displaySettings.saved() else size
+                if (effective != null) {
+                    command.put("width", effective.width).put("height", effective.height)
+                    if (effective.density > 0) command.put("density", effective.density)
                 }
                 reply = runCatching { bridge.call(command).json }.getOrNull()
                 ok = reply?.optBoolean("ok") == true
                 if (ok) {
-                    if (size == null) displaySettings.reset() else displaySettings.save(size)
+                    if (!temporary) {
+                        if (reset) displaySettings.reset() else if (size != null) displaySettings.save(size)
+                    }
                     readDisplaySize()
                 }
             }
@@ -480,10 +514,6 @@ class RemoteHttpServer(
         endSessions(wsSessions.filter { revokedId == null || it.deviceId == revokedId }, 4001, "revoked")
     }
 
-    private val lockListener: () -> Unit = {
-        endSessions(wsSessions.toList(), CLOSE_LOCKED, "locked")
-    }
-
     private fun endSessions(victims: List<WsSession>, code: Int, reason: String) {
         if (victims.isEmpty()) return
         // Cut off media and queued input immediately. Peer messages and bookkeeping are best effort.
@@ -515,7 +545,7 @@ class RemoteHttpServer(
         cachedApps = null
         val previous = appliedPackages
         if (previous != null && !appPolicy.allowedPackages().containsAll(previous)) {
-            endSessions(wsSessions.toList(), CLOSE_LOCKED, "locked")
+            endSessions(wsSessions.toList(), CLOSE_POLICY_REVOKED, "app_policy_changed")
         }
         runCatching { workers.execute { synchronized(displayLock) { if (running) syncAppPolicy() }; syncAudioConfig() } }
         announceAppsChanged()
@@ -597,13 +627,16 @@ class RemoteHttpServer(
         val address = InetAddress.getByName("127.0.0.1")
         val tls = TlsIdentity.context(context)
         sslContext = tls
-        val socket: ServerSocket = if (bridgeSecret != null) {
-            ServerSocket(port, 16, address)
-        } else {
-            (tls.serverSocketFactory.createServerSocket(port, 16, address) as SSLServerSocket).apply {
-                enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+        val socket = bindInRange("127.0.0.1", 16) { candidate ->
+            if (bridgeSecret != null) {
+                ServerSocket(candidate, 16, address)
+            } else {
+                (tls.serverSocketFactory.createServerSocket(candidate, 16, address) as SSLServerSocket).apply {
+                    enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+                }
             }
         }
+        bridgePort = socket.localPort
         listener = socket
         running = true
         bridge.addFrameListener(frameListener)
@@ -611,7 +644,6 @@ class RemoteHttpServer(
         bridge.addAudioListener(audioListener)
         bridge.addStateListener(stateListener)
         trust.addRevocationListener(revocationListener)
-        lock.addChangeListener(lockListener)
         appPolicy.addListener(policyListener)
         VirtualHomeState.addListener(homeListener)
         RemoteInputMethod.addShowListener(keyboardListener)
@@ -632,13 +664,6 @@ class RemoteHttpServer(
         qualityThread = Thread({
             while (running) {
                 try { Thread.sleep(2_000L) } catch (_: InterruptedException) { break }
-                val expiredLock = wsSessions.filter { !it.closed && !lock.isActive(it.deviceId, it.unlockGrant) }
-                if (expiredLock.isNotEmpty()) {
-                    expiredLock.forEach { it.closeWithCode(CLOSE_LOCKED, "locked") }
-                    syncStreamConfig(null)
-                    notifyActiveControllers()
-                    if (wsSessions.isEmpty()) releaseDisplayIfIdle(force = true)
-                }
                 if (wsSessions.count { it.expireIfIdle() } > 0) {
                     syncStreamConfig(null)
                     notifyActiveControllers()
@@ -650,6 +675,7 @@ class RemoteHttpServer(
                 if (wsSessions.isNotEmpty() && quality.tick()) applyQuality()
                 logRouteChanges()
                 trackForegroundApp()
+                trackOrientationHint()
             }
         }, "remote-quality").apply { isDaemon = true; start() }
         acceptConnections(socket)
@@ -657,23 +683,45 @@ class RemoteHttpServer(
 
     internal fun isRunning() = running
 
+    /**
+     * Tries [preferredPort] through [PORT_RANGE_END] and then a system-assigned port, returning the first socket
+     * that actually bound; sockets are kept, never probed and closed.
+     */
+    private fun <T : ServerSocket> bindInRange(host: String, backlog: Int, create: (Int) -> T): T {
+        val start = preferredPort.takeIf { it in 1..65535 } ?: PORT
+        val candidates = (start..PORT_RANGE_END) + 0
+        var lastError: Exception? = null
+        for (candidate in candidates) {
+            try {
+                return create(candidate)
+            } catch (error: Exception) {
+                lastError = error
+            }
+        }
+        throw IllegalStateException("No local port available", lastError)
+    }
+
     @Synchronized internal fun openLan(address: Inet4Address, subnet: IpPrefix): Boolean {
         if (!running || !address.isSiteLocalAddress || !subnet.contains(address)) return false
         closeLan()
         val tls = sslContext ?: return false
         val socket = runCatching {
-            (tls.serverSocketFactory.createServerSocket(port, 8, address) as SSLServerSocket).apply {
-                enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+            bindInRange(address.hostAddress.orEmpty(), 8) { candidate ->
+                (tls.serverSocketFactory.createServerSocket(candidate, 8, address) as SSLServerSocket).apply {
+                    enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+                }
             }
         }.getOrNull() ?: return false
         val entry = LanListener(socket)
         lan.set(entry)
+        lanPort = entry.port
         acceptConnections(socket, entry)
         return true
     }
 
     @Synchronized internal fun closeLan() {
         val entry = lan.getAndSet(null) ?: return
+        lanPort = 0
         runCatching { entry.socket.close() }
         entry.clients.forEach { runCatching { it.close() } }
         val victims = wsSessions.filter { it.lanEntry === entry }
@@ -863,7 +911,7 @@ class RemoteHttpServer(
                     }
                     if (!running) break
                     if (lanEntry != null && (lan.get() !== lanEntry ||
-                            request.headers["host"] != "${lanEntry.socket.inetAddress.hostAddress}:$port")) break
+                            request.headers["host"] != "${lanEntry.socket.inetAddress.hostAddress}:${lanEntry.port}")) break
                     if (isWebSocketUpgrade(request)) {
                         handleWebSocket(client, input, output, request, viaTailnet, admission, lanEntry)
                         return
@@ -942,12 +990,6 @@ class RemoteHttpServer(
             handleVideoSocket(socket, reader, output, token, auth.optString("session"), admission, lanEntry)
             return
         }
-        val grant = auth.optString("unlock")
-        if (!lock.isActive(device.id, grant)) {
-            WsConnection(socket, output).closeWithCode(CLOSE_LOCKED, "locked")
-            return
-        }
-
         admission.release()
         socket.soTimeout = 60_000
         val control = WsConnection(socket, output)
@@ -961,7 +1003,7 @@ class RemoteHttpServer(
             val live = wsSessions.filter { it.acceptsTraffic }
             val now = SystemClock.elapsedRealtime()
             val resuming = live.firstOrNull {
-                it.matches(token, grant, viaTailnet, lanEntry) &&
+                it.matches(token, viaTailnet, lanEntry) &&
                     (it.id == resume && it.canResume(now) || it.isHttpOnly())
             }
             if (resuming != null) {
@@ -978,7 +1020,7 @@ class RemoteHttpServer(
                     // Replacing the owner and disabling the old session are one transition.
                     replaced = live
                     replaced.forEach { it.stopTraffic() }
-                    WsSession(token, grant, device.id, device.name, auth.optString("video") == "h264",
+                    WsSession(token, device.id, device.name, auth.optString("video") == "h264",
                         viaTailnet, control, lanEntry).also {
                         control.enqueueText(it.authReply())
                         registerSession(it, device)
@@ -1030,10 +1072,6 @@ class RemoteHttpServer(
                             session.closeWithCode(4001, "revoked")
                             break
                         }
-                        if (!lock.isActive(device.id, session.unlockGrant)) {
-                            session.closeWithCode(CLOSE_LOCKED, "locked")
-                            break
-                        }
                         trust.touch(device.id)
                         handleWsCommand(session, frame.payload.toString(Charsets.UTF_8), viaWebSocket = true)
                     }
@@ -1064,10 +1102,6 @@ class RemoteHttpServer(
         val session = wsSessions.firstOrNull { it.id == id && it.token == token && it.lanEntry === lanEntry && !it.closed }
         if (session == null || !session.acceptsTraffic) {
             connection.closeWithCode(4002, "session_unavailable")
-            return
-        }
-        if (!lock.isActive(session.deviceId, session.unlockGrant)) {
-            connection.closeWithCode(CLOSE_LOCKED, "locked")
             return
         }
         admission.release()
@@ -1260,16 +1294,13 @@ class RemoteHttpServer(
     private fun handleWsCommand(session: WsSession, raw: String, viaWebSocket: Boolean = false) {
         if (!session.acceptsTraffic || !running) return
         if (!session.canUseSession()) {
-            session.closeWithCode(CLOSE_LOCKED, "locked")
+            session.closeWithCode(4001, "not_authorized")
             return
         }
         val msg = runCatching { JSONObject(raw) }.getOrNull() ?: return
         val type = msg.optString("type")
         if (type in USER_ACTIVITY_WS_TYPES) {
-            if (!session.touchLock()) {
-                session.closeWithCode(CLOSE_LOCKED, "locked")
-                return
-            }
+            trust.touch(session.deviceId)
         }
         when (type) {
             "ping" -> {
@@ -1468,7 +1499,6 @@ class RemoteHttpServer(
         val session = synchronized(sessionLock) {
             wsSessions.firstOrNull { it.id == sessionId && !it.closed }?.also { it.stopTraffic() }
         } ?: return
-        lock.endGrants(session.deviceId)
         session.closeWithCode(CLOSE_ENDED_BY_PHONE, "ended_by_phone")
         runCatching { workers.execute {
             syncStreamConfig(null)
@@ -1523,6 +1553,20 @@ class RemoteHttpServer(
         context.packageManager.getApplicationInfo(name.packageName, 0).loadLabel(context.packageManager).toString()
     }.getOrDefault(component.substringBefore('/'))
 
+    @Volatile private var lastOrientationHint: String? = null
+
+    /** At most every 2 seconds: push a status frame only when the reliable foreground orientation hint changes. */
+    private fun trackOrientationHint() {
+        if (wsSessions.isEmpty() || engineRecovering.get()) return
+        val status = runCatching { bridge.call("status").json }.getOrNull() ?: return
+        putDisplayInfo(status)
+        val hint = status.optString("orientationHint", "unknown")
+        if (hint == lastOrientationHint) return
+        lastOrientationHint = hint
+        status.put("type", "status")
+        wsSessions.forEach { if (it.canUseSession()) it.enqueueText(status.toString()) }
+    }
+
     private fun activeSessions(): List<WsSession> = synchronized(sessionLock) {
         wsSessions.filter { it.acceptsTraffic }
     }
@@ -1542,6 +1586,7 @@ class RemoteHttpServer(
         }
         wsSessions.add(session)
         foreground = null
+        lastOrientationHint = null
         // A controller is here: its text reaches the phone through the DD-Remote keyboard.
         runCatching { workers.execute { runCatching { bridge.call("select_keyboard") } } }
     }
@@ -1592,7 +1637,7 @@ class RemoteHttpServer(
         } else {
             null
         }
-        require(length <= 16_384 || (wallpaperDevice != null && lock.isActive(wallpaperDevice.id, headers["x-dd-unlock"])))
+        require(length <= 16_384 || (wallpaperDevice != null && length <= CustomWallpapers.MAX_UPLOAD_BYTES))
         val body = ByteArray(length)
         var read = 0
         while (read < length) {
@@ -1608,7 +1653,8 @@ class RemoteHttpServer(
     private fun bearerDevice(auth: String?): PairingRegistry.TrustedDevice? =
         auth?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")?.let { trust.authenticate(it) }
 
-    private fun allowPairAttempt(remoteAddress: InetAddress?): Boolean {
+    /** Independent anti-abuse request budget for /api/pair; returns 0 when allowed, otherwise retryAfterMs. */
+    private fun allowPairAttempt(remoteAddress: InetAddress?): Long {
         val ip = remoteAddress?.hostAddress.orEmpty()
         val limit = if (remoteAddress?.isLoopbackAddress == true) MAX_PAIR_PER_MIN_LOOPBACK else MAX_PAIR_PER_MIN_LAN
         val now = SystemClock.elapsedRealtime()
@@ -1619,14 +1665,14 @@ class RemoteHttpServer(
                     q.isEmpty()
                 }
             }
-            if (pairAttemptsByIp.size >= 256) return false
+            if (pairAttemptsByIp.size >= 256) return PAIR_WINDOW_MS
         }
         val window = pairAttemptsByIp.computeIfAbsent(ip) { ArrayDeque() }
         synchronized(window) {
             while (window.isNotEmpty() && now - window.first() > PAIR_WINDOW_MS) window.removeFirst()
-            if (window.size >= limit) return false
+            if (window.size >= limit) return (window.first() + PAIR_WINDOW_MS - now).coerceIn(1L, PAIR_WINDOW_MS)
             window.addLast(now)
-            return true
+            return 0L
         }
     }
 
@@ -1648,6 +1694,124 @@ class RemoteHttpServer(
             log.append(ConnectionLog.Type.LEAK_DETECTED, fields)
         }
         SecurityAlerts.screenLeak(context, device?.name.orEmpty())
+    }
+
+    /**
+ * Pairing protocol: `probe` is a read-only check of the TLS pin, open window and password policy; `pair` verifies
+ * the access password when required (serialized and throttled in [AccessLock]) and consumes the window atomically.
+ */
+    private fun handlePairRequest(request: Request, remoteAddress: InetAddress?, lanEntry: LanListener?): Response {
+        val wait = allowPairAttempt(remoteAddress)
+        if (wait > 0) {
+            return json(429, JSONObject().put("error", "request_throttled").put("retryAfterMs", wait))
+        }
+        val payload = runCatching { bodyJson(request) }.getOrNull()
+            ?: return json(400, JSONObject().put("error", "invalid_request"))
+        val action = payload.optString("action")
+        if (action != "probe" && action != "pair") {
+            return json(400, JSONObject().put("error", "invalid_request"))
+        }
+        val about = payload.optJSONObject("device") ?: JSONObject()
+        val info = PairingRegistry.DeviceInfo(
+            name = about.optString("name").ifBlank { request.headers["user-agent"] ?: "" },
+            platform = about.optString("platform"),
+            model = about.optString("model"),
+            os = about.optString("os"),
+            client = about.optString("client"),
+        )
+        // Mandatory channel binding: the controller must send the exact 64-hex SHA-256 of this phone's
+        // TLS public key (SPKI) that the owner verified, blocking MITM relay attacks during pairing.
+        val expectedKey = payload.optString("expectedKey").trim().lowercase()
+        val actualKey = TlsIdentity.publicKeySha256(context).lowercase()
+        val keyOk = expectedKey.length == 64 && expectedKey.all { it in '0'..'9' || it in 'a'..'f' } &&
+            MessageDigest.isEqual(expectedKey.toByteArray(Charsets.US_ASCII), actualKey.toByteArray(Charsets.US_ASCII))
+        if (!keyOk) {
+            trust.recordKeyMismatch(info)
+            return json(403, JSONObject().put("error", "key_mismatch"))
+        }
+        val window = trust.pairingWindow()
+            ?: return json(
+                403,
+                JSONObject().put("error", if (trust.windowUnavailableReason() == "expired") "pairing_window_expired" else "pairing_window_closed"),
+            )
+        val trustedEnvironment = trust.trustedEnvironment.value
+        if (action == "probe") {
+            // Read-only: never creates a device, token or accountless state, and never counts as a password failure.
+            return json(
+                200,
+                putPhoneIdentity(
+                    JSONObject().put("ok", true)
+                        .put("pairingOpen", true)
+                        .put("expiresAtMs", window.expiresAtMs)
+                        .put("passwordRequired", !trustedEnvironment)
+                        .put("trustedEnvironment", trustedEnvironment)
+                ),
+            )
+        }
+        val password = payload.optString("password")
+        val passwordRequired = !trustedEnvironment
+        if (passwordRequired && password.isEmpty()) {
+            trust.recordPairingRefusal(info, "password_required")
+            return json(403, JSONObject().put("error", "password_required"))
+        }
+        val controllerKey = payload.optString("accountlessKey")
+        val connection = if (controllerKey.isEmpty()) null else {
+            if (lanEntry == null || !ACCOUNTLESS_KEY.matches(controllerKey)) {
+                return json(403, JSONObject().put("error", "accountless_requires_lan"))
+            }
+            accountless?.state?.value?.takeIf { it.status == com.ybblab.ddremote.tailnet.TailnetState.Status.RUNNING }
+                ?.connection
+        }
+        val generation = window.generation
+        val policyVersion = trust.pairingPolicyVersion()
+        val passwordVersion = lock.passwordVersion()
+        if (passwordRequired) {
+            val source = remoteAddress?.hostAddress.orEmpty()
+            when (val check = lock.verifyForPairing(source, password)) {
+                AccessLock.PairCheck.Unavailable -> return json(503, JSONObject().put("error", "pairing_unavailable"))
+                is AccessLock.PairCheck.Throttled -> return json(
+                    429,
+                    JSONObject().put("error", "password_throttled").put("retryAfterMs", check.retryAfterMs),
+                )
+                is AccessLock.PairCheck.Wrong -> {
+                    trust.recordPairingRefusal(info, "wrong_password")
+                    runCatching { SecurityAlerts.wrongPassword(context, PairingRegistry.sanitizeName(info.name), 0) }
+                    return json(
+                        403,
+                        JSONObject().put("error", "wrong_password").put("retryAfterMs", check.retryAfterMs),
+                    )
+                }
+                AccessLock.PairCheck.Verified -> Unit
+            }
+        }
+        val policyValid: () -> Boolean = {
+            trust.pairingPolicyVersion() == policyVersion && lock.passwordVersion() == passwordVersion &&
+                (!passwordRequired || lock.isSet.value)
+        }
+        val created = trust.consumePairingWindow(
+            generation,
+            info,
+            PairingRegistry.Via.of(payload.optString("via")),
+            if (connection != null) controllerKey else "",
+            policyValid,
+        )
+        if (created == null) {
+            // The window was cancelled/refreshed/expired/consumed, or the password policy changed while hashing.
+            val expired = trust.windowUnavailableReason() == "expired"
+            return json(
+                403,
+                JSONObject().put("error", if (expired) "pairing_window_expired" else "pairing_window_closed"),
+            )
+        }
+        if (connection != null) accountless?.syncAllowedControllers()
+        val reply = putPhoneIdentity(
+            JSONObject().put("ok", true)
+                .put("token", created.token)
+                .put("deviceId", created.id)
+                .put("deviceName", created.name),
+        )
+        if (connection != null) reply.put("accountlessConnection", connection)
+        return json(200, reply)
     }
 
     private fun route(
@@ -1674,59 +1838,17 @@ class RemoteHttpServer(
             "/logo.svg" -> return asset("logo.svg", "image/svg+xml", request)
         }
         if (request.path == "/api/pair" && request.method == "POST") {
-            if (!lock.isSet.value) return json(503, JSONObject().put("error", "password_unavailable"))
-            if (!allowPairAttempt(remoteAddress)) {
-                return json(429, JSONObject().put("error", "too_many_requests"))
+            return handlePairRequest(request, remoteAddress, lanEntry)
+        }
+        // The browser page hosted by this device uses the same pairing window and access password. The pin is only
+        // disclosed while a pairing window is open, and never substitutes for the controller app's verified pin.
+        if (request.path == "/api/pair/key" && request.method == "GET") {
+            val wait = allowPairAttempt(remoteAddress)
+            if (wait > 0) return json(429, JSONObject().put("error", "request_throttled").put("retryAfterMs", wait))
+            if (trust.pairingWindow() == null) {
+                return json(403, JSONObject().put("error", if (trust.windowUnavailableReason() == "expired") "pairing_window_expired" else "pairing_window_closed"))
             }
-            val payload = bodyJson(request)
-            val about = payload.optJSONObject("device") ?: JSONObject()
-            val info = PairingRegistry.DeviceInfo(
-                name = about.optString("name").ifBlank { request.headers["user-agent"] ?: "" },
-                platform = about.optString("platform"),
-                model = about.optString("model"),
-                os = about.optString("os"),
-                client = about.optString("client"),
-            )
-            // Mandatory channel binding: the controller must send the exact 64-hex SHA-256 of this phone's
-            // TLS public key (SPKI) that the owner verified, blocking MITM relay attacks during pairing.
-            val expectedKey = payload.optString("expectedKey").trim().lowercase()
-            val actualKey = TlsIdentity.publicKeySha256(context).lowercase()
-            if (expectedKey.length != 64 ||
-                !MessageDigest.isEqual(expectedKey.toByteArray(Charsets.US_ASCII), actualKey.toByteArray(Charsets.US_ASCII))
-            ) {
-                trust.recordKeyMismatch(info)
-                return json(
-                    403,
-                    JSONObject().put("error", "pairing_rejected")
-                        .put("reason", "key_mismatch").put("triesLeft", 0),
-                )
-            }
-            val controllerKey = payload.optString("accountlessKey")
-            val connection = if (controllerKey.isEmpty()) null else {
-                if (lanEntry == null || !ACCOUNTLESS_KEY.matches(controllerKey)) {
-                    return json(403, JSONObject().put("error", "accountless_requires_lan"))
-                }
-                accountless?.state?.value?.takeIf { it.status == com.ybblab.ddremote.tailnet.TailnetState.Status.RUNNING }
-                    ?.connection
-            }
-            return when (val outcome = trust.redeem(
-                payload.optString("code"), info, PairingRegistry.Via.of(payload.optString("via")),
-                if (connection != null) controllerKey else "",
-            )) {
-                is PairingRegistry.Redemption.Paired -> {
-                    if (connection != null) accountless?.syncAllowedControllers()
-                    json(200, putPhoneIdentity(JSONObject()
-                        .put("token", outcome.result.token)
-                        .put("deviceId", outcome.result.id)
-                        .put("deviceName", outcome.result.name)
-                        .put("accountlessConnection", connection)))
-                }
-                is PairingRegistry.Redemption.Refused -> json(
-                    403,
-                    JSONObject().put("error", "pairing_rejected")
-                        .put("reason", outcome.reason.name.lowercase()).put("triesLeft", outcome.triesLeft),
-                )
-            }
+            return json(200, JSONObject().put("pin", TlsIdentity.publicKeySha256(context)))
         }
         val auth = request.headers["authorization"]
         val token = auth?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
@@ -1736,35 +1858,19 @@ class RemoteHttpServer(
                 return json(401, JSONObject().put("error", "not_authorized"))
             }
         trust.touch(device.id)
-        if (request.path == "/api/lock" && request.method == "GET") {
-            val status = lock.status(device.id)
-            return json(200, JSONObject().put("required", true).put("numeric", status.numeric)
-                .put("triesLeft", status.triesLeft).put("retryAfterMs", status.retryAfterMs))
-                .copy(preAuthKeepAlive = true)
-        }
-        if (request.path == "/api/unlock" && request.method == "POST") {
-            // The paired token checked out. Checking the password takes seconds on slow phones and may wait behind
-            // another attempt, so the handshake deadline must not close the connection before the answer.
-            admission.release()
-            return unlock(device, bodyJson(request).optString("password"))
-        }
-        val unlockGrant = request.headers["x-dd-unlock"]
-        val backgroundPoll = request.method == "GET" && (request.path == "/api/status" || request.path == "/api/frame")
-        val lockOk = if (backgroundPoll) lock.isActive(device.id, unlockGrant) else lock.allows(device.id, unlockGrant)
-        if (!lockOk) return json(403, JSONObject().put("error", "locked"))
+        // Paired controllers authenticate with their device token; there is no post-pairing password or grant.
         admission.release()
         val session = if (request.path in SESSION_REQUIRED || request.path.startsWith("/api/tasks/")) {
-            val grant = requireNotNull(unlockGrant)
             var started = false
             val accepted = synchronized(sessionLock) {
                 if (!running || (lanEntry != null && lan.get() !== lanEntry)) return sessionUnavailable()
                 val holder = wsSessions.firstOrNull { it.acceptsTraffic }
-                if (holder != null && !holder.matches(token, grant, viaTailnet, lanEntry)) {
+                if (holder != null && !holder.matches(token, viaTailnet, lanEntry)) {
                     if (holder.deviceId == device.id) return sessionUnavailable()
                     return json(409, JSONObject().put("error", "in_use").put("by", holder.deviceName))
                 }
                 if (holder == null && wsSessions.any { it.deviceId == device.id }) return sessionUnavailable()
-                val current = holder ?: WsSession(token, grant, device.id, device.name, false,
+                val current = holder ?: WsSession(token, device.id, device.name, false,
                     viaTailnet, null, lanEntry).also {
                     registerSession(it, device)
                     started = true
@@ -1876,7 +1982,6 @@ class RemoteHttpServer(
 
     private fun sessionEnded(session: WsSession): Response = when {
         !trust.accepts(session.token) -> json(401, JSONObject().put("error", "not_authorized"))
-        !lock.isActive(session.deviceId, session.unlockGrant) -> json(403, JSONObject().put("error", "locked"))
         else -> sessionUnavailable()
     }
 
@@ -2061,37 +2166,6 @@ class RemoteHttpServer(
         }
     }
 
-    /** One password try. Wrong tries are logged and shown on the phone; the last one removes the device. */
-    private fun unlock(device: PairingRegistry.TrustedDevice, password: String): Response {
-        val who = ConnectionLog.device(device)
-        // Serialize unlock + revocation without holding AccessLock's monitor during 600k PBKDF2, so lock.status/set/forget never stall.
-        val outcome = synchronized(unlockAttemptLock) {
-            // A queued request may have authenticated before the previous attempt revoked this device.
-            if (trust.device(device.id) == null) return json(401, JSONObject().put("error", "not_authorized"))
-            lock.unlock(device.id, password).also { if (it == AccessLock.Unlock.Removed) trust.revokeDevice(device.id) }
-        }
-        return when (outcome) {
-            is AccessLock.Unlock.Granted -> {
-                log.append(ConnectionLog.Type.UNLOCKED, JSONObject().put("device", who))
-                json(200, JSONObject().put("grant", outcome.grant))
-            }
-            AccessLock.Unlock.Unavailable -> json(503, JSONObject().put("error", "password_unavailable"))
-            is AccessLock.Unlock.Wrong -> {
-                log.append(ConnectionLog.Type.UNLOCK_FAILED, JSONObject().put("device", who).put("triesLeft", outcome.triesLeft))
-                SecurityAlerts.wrongPassword(context, device.name, outcome.triesLeft)
-                json(403, JSONObject().put("error", "wrong_password").put("triesLeft", outcome.triesLeft)
-                    .put("retryAfterMs", outcome.retryAfterMs))
-            }
-            is AccessLock.Unlock.Wait -> json(429, JSONObject().put("error", "try_later")
-                .put("triesLeft", outcome.triesLeft).put("retryAfterMs", outcome.retryAfterMs))
-            AccessLock.Unlock.Removed -> {
-                log.append(ConnectionLog.Type.UNLOCK_FAILED, JSONObject().put("device", who).put("triesLeft", 0))
-                SecurityAlerts.wrongPassword(context, device.name, 0)
-                json(401, JSONObject().put("error", "not_authorized").put("reason", "too_many_tries"))
-            }
-        }
-    }
-
     private fun json(code: Int, value: JSONObject) = Response(code, "application/json; charset=utf-8", value.toString().toByteArray())
 
     private fun writeResponse(out: BufferedOutputStream, response: Response, keepAlive: Boolean) {
@@ -2143,7 +2217,6 @@ class RemoteHttpServer(
         bridge.setStreamConfig(jpeg = false, h264 = false)
         runCatching { bridge.call(JSONObject().put("op", "audio").put("enabled", false)) }
         trust.removeRevocationListener(revocationListener)
-        lock.removeChangeListener(lockListener)
         appPolicy.removeListener(policyListener)
         VirtualHomeState.removeListener(homeListener)
         RemoteInputMethod.removeShowListener(keyboardListener)
@@ -2177,7 +2250,6 @@ class RemoteHttpServer(
 
     private inner class WsSession(
         val token: String,
-        val unlockGrant: String,
         val deviceId: String,
         val deviceName: String,
         @Volatile var wantsH264: Boolean,
@@ -2189,15 +2261,6 @@ class RemoteHttpServer(
         @Volatile var localHome: Boolean = false
         @Volatile var wantsAudio: Boolean = false
         @Volatile var audioCodec: String = "opus"
-        @Volatile private var lastLockTouch = SystemClock.elapsedRealtime()
-
-        fun touchLock(): Boolean {
-            if (unlockGrant.isEmpty()) return lock.isActive(deviceId, unlockGrant)
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastLockTouch < LOCK_TOUCH_INTERVAL_MS) return lock.isActive(deviceId, unlockGrant)
-            lastLockTouch = now
-            return lock.touch(deviceId, unlockGrant)
-        }
         val id = UUID.randomUUID().toString()
         lateinit var startAudit: Future<*>
         // Same-Wi-Fi sessions connect directly via local ICE host candidates; cross-network Tailscale
@@ -2207,8 +2270,7 @@ class RemoteHttpServer(
             private set
         @Volatile private var trafficStopped = false
         val acceptsTraffic get() = !closed && !trafficStopped
-        fun canUseSession() = running && acceptsTraffic &&
-            (lanEntry == null || lan.get() === lanEntry) && lock.isActive(deviceId, unlockGrant)
+        fun canUseSession() = running && acceptsTraffic && (lanEntry == null || lan.get() === lanEntry)
 
         fun stopTraffic() {
             trafficStopped = true
@@ -2247,8 +2309,8 @@ class RemoteHttpServer(
             return previous
         }
 
-        fun matches(token: String, grant: String, viaTailnet: Boolean, lanEntry: LanListener?) =
-            this.token == token && unlockGrant == grant && remoteLoopback == viaTailnet && this.lanEntry === lanEntry
+        fun matches(token: String, viaTailnet: Boolean, lanEntry: LanListener?) =
+            this.token == token && remoteLoopback == viaTailnet && this.lanEntry === lanEntry
 
         fun noteHttpActivity() {
             if (control == null) lastHttpActivity = SystemClock.elapsedRealtime()
@@ -2454,7 +2516,7 @@ class RemoteHttpServer(
                 // A detached viewer may have only the RTC channel available to receive the reason.
                 runCatching { detached.rtc?.sendControl(when (code) {
                     CLOSE_ENDED_BY_PHONE -> """{"type":"ended_by_phone"}"""
-                    CLOSE_LOCKED -> """{"type":"locked"}"""
+                    CLOSE_POLICY_REVOKED -> """{"type":"error","error":"app_policy_changed"}"""
                     CLOSE_TAKEN_OVER -> JSONObject().put("type", "taken_over").put("by", reason.substringAfter('|', "")).toString()
                     else -> """{"type":"error","error":"not_authorized"}"""
                 }) }
@@ -2559,8 +2621,8 @@ class RemoteHttpServer(
 
         /** The WebSocket close code for a connection the phone's owner ended; the controller does not reconnect by itself. */
         const val CLOSE_ENDED_BY_PHONE = 4003
-        /** The phone has an access password and this controller has not given it, or it was just changed. */
-        const val CLOSE_LOCKED = 4004
+        /** The phone's app policy removed an app this session was allowed to use. */
+        const val CLOSE_POLICY_REVOKED = 4004
         /** Another controller is using the phone; this one may take over when its owner chooses to. */
         const val CLOSE_IN_USE = 4005
         /** Another controller took over the phone; this one does not reconnect by itself. */
@@ -2614,6 +2676,10 @@ class RemoteHttpServer(
         private const val MAX_PAIR_PER_MIN_LAN = 12
         private const val MAX_PAIR_PER_MIN_LOOPBACK = 24
         const val PORT = 47820
+        /** External port exposed by the Tailscale/Tailcat forward; it is independent of the loopback bridge port. */
+        const val TAILNET_PORT = 47820
+        /** Last automatic port tried before falling back to a system-assigned port. */
+        private const val PORT_RANGE_END = 47920
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val WS_OP_TEXT = 0x1
         private val MEDIA_PING = "ping".toByteArray(Charsets.UTF_8)

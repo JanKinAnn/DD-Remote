@@ -121,7 +121,7 @@ case "$what" in
   windows) windows ;;
   linux) linux ;;
   all)
-    android; android_controller; macos; ios; windows
+    android; android_controller; macos; windows
     if [ "$(uname -s)" = Linux ]; then linux; fi
     ;;
   *) echo "usage: $0 [android|android-controller|macos|ios|windows|linux|all]" >&2; exit 2 ;;

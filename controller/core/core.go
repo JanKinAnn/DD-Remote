@@ -48,6 +48,7 @@ import (
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/tsnet"
+	"ybblab/ddremote-core/easytier"
 )
 
 const phonePort = "47820"
@@ -85,6 +86,8 @@ type Options struct {
 	// OnRestart is called once after the core has stopped itself because its pages asked to restart or sign out.
 	// The window then starts a new core.
 	OnRestart func()
+	// EasyTierPath is the bundled easytier-core binary; empty looks beside this executable.
+	EasyTierPath string
 }
 
 // Core is one running core.
@@ -126,6 +129,7 @@ type hub struct {
 	presenceChecks     chan chan struct{}
 	startLAN           sync.Once
 	discoverLAN        func()
+	onLANPort          func(ip string, port int)
 	tailnetChecks      chan chan bool
 	tailnetDone        chan struct{}
 }
@@ -306,12 +310,18 @@ func Start(opts Options) (*Core, error) {
 		clear(sealKey)
 		return fail(err)
 	}
+	easyBox, err := newSealBox(sealKey, "easytier")
+	if err != nil {
+		clear(sealKey)
+		return fail(err)
+	}
 	h := newHub(opts.Version)
 	accountless, err := openAccountlessStore(opts.Dir, sealKey, h)
 	clear(sealKey)
 	if err != nil {
 		return fail(err)
 	}
+	easy := easytier.New(easytier.Options{Dir: opts.Dir, Binary: opts.EasyTierPath, Mode: "controller", Seal: easyBox.seal, Open: easyBox.open})
 
 	hostname := controllerHostname(device.fast())
 	discard := func(string, ...any) {}
@@ -333,7 +343,8 @@ func Start(opts Options) (*Core, error) {
 	shellHost := ln.Addr().String()
 	shellOrigin := fmt.Sprintf("http://%s", shellHost)
 	tokens := &tokenStore{dir: opts.Dir, box: tokenBox}
-	proxies := &proxySet{dir: opts.Dir, server: s, byIP: map[netip.Addr]*proxy{}, hub: h, shellOrigin: shellOrigin, tokens: tokens, accountless: accountless}
+	proxies := &proxySet{dir: opts.Dir, server: s, byIP: map[netip.Addr]*proxy{}, hub: h, shellOrigin: shellOrigin, tokens: tokens, accountless: accountless, easyTier: easy}
+	h.onLANPort = proxies.noteDiscoveredLANPort
 	h.presenceChecks = make(chan chan struct{})
 	if err := tokens.rekey(proxies.allPins()); err != nil {
 		_ = ln.Close()
@@ -358,6 +369,7 @@ func Start(opts Options) (*Core, error) {
 				_ = shellSrv.Close()
 			}
 			_ = ln.Close()
+			easy.Close()
 			proxies.closeAll()
 			closed := make(chan struct{})
 			go func() {
@@ -410,7 +422,7 @@ func Start(opts Options) (*Core, error) {
 		updatesDir = filepath.Join(opts.Dir, "updates")
 	}
 	shellSrv = &http.Server{
-		Handler:           shellHandler(h, key, shellHost, shellOrigin, proxies, opts.Dir, opts.LicensesDir, device.get, lcFn, restart, newUpdateService(updatesDir, opts.Version)),
+		Handler:           shellHandler(h, key, shellHost, shellOrigin, proxies, easy, opts.Dir, opts.LicensesDir, device.get, lcFn, restart, newUpdateService(updatesDir, opts.Version)),
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
@@ -426,6 +438,7 @@ func Start(opts Options) (*Core, error) {
 	}()
 	// The non-secret boot nonce makes reloading the fixed shell port after a restart or sign-out a full
 	// document load instead of a same-document fragment change.
+	easy.Start()
 	return &Core{URL: fmt.Sprintf("http://%s/?s=%s#k=%s", shellHost, bootNonce, key), server: s, shutdown: shutdown}, nil
 }
 
@@ -723,7 +736,7 @@ func staticTypes(next http.Handler) http.Handler {
 // (blocking DNS rebinding) and authenticated by the per-launch key, so another program on this computer cannot drive it.
 func mobileLANDiscovery() bool { return runtime.GOOS == "ios" || runtime.GOOS == "android" }
 
-func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet, dir, licensesDir string, device func() Device, lc func() *local.Client, restart func(forget bool), updates *updateService) http.Handler {
+func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet, easy *easytier.Manager, dir, licensesDir string, device func() Device, lc func() *local.Client, restart func(forget bool), updates *updateService) http.Handler {
 	files, _ := fs.Sub(shellFiles, "shell")
 	mux := http.NewServeMux()
 	mux.Handle("/", staticTypes(http.FileServer(http.FS(files))))
@@ -844,46 +857,118 @@ func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet,
 			http.Error(w, "not supported", http.StatusMethodNotAllowed)
 			return
 		}
-		var body struct{ IP string }
+		var body struct {
+			IP   string
+			Port int
+		}
 		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128)).Decode(&body)
-		addr, parseErr := netip.ParseAddr(body.IP)
-		if err != nil || parseErr != nil || !onLAN(addr) {
+		addr, parseErr := netip.ParseAddr(strings.TrimSpace(body.IP))
+		port := body.Port
+		if port == 0 {
+			port = defaultPhonePort
+		}
+		if err != nil || parseErr != nil || !lanAddress(addr) || !validPort(port) {
 			http.Error(w, "not a local peer", http.StatusBadRequest)
 			return
 		}
-		h.rememberLAN(phone{Name: "DD-Remote", IP: addr.String(), Online: true, Route: "lan"})
+		h.rememberLAN(phone{Name: "DD-Remote", IP: addr.String(), Port: port, Online: true, Route: "lan"})
 		w.WriteHeader(http.StatusNoContent)
 	})
-	api("/api/lan/verify", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			http.Error(w, "post only", http.StatusMethodNotAllowed)
-			return
+	writePairError := func(w http.ResponseWriter, perr *pairError) {
+		if perr == nil {
+			perr = newPairError(http.StatusBadGateway, "pairing_failed")
 		}
-		var body struct{ IP, Channel string }
-		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128)).Decode(&body)
-		addr, parseErr := netip.ParseAddr(body.IP)
-		if body.Channel == "" {
-			body.Channel = "lan"
+		status := perr.Status
+		if status < 400 || status > 599 {
+			status = http.StatusBadGateway
 		}
-		if err != nil || parseErr != nil || !pairingEndpoint(addr, body.Channel) {
-			http.Error(w, "invalid local device", http.StatusBadRequest)
-			return
-		}
-		if !h.hasPairingDevice(addr, body.Channel) {
-			http.Error(w, "local device not found", http.StatusNotFound)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
-		defer cancel()
-		pin, err := proxies.probeKey(ctx, addr.String())
-		if err != nil {
-			http.Error(w, "local device not reachable", http.StatusBadGateway)
-			return
+		code := strings.TrimSpace(perr.Code)
+		if len(code) == 0 || len(code) > 64 {
+			code = "pairing_failed"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"pin": pin})
+		w.WriteHeader(status)
+		payload := map[string]any{"error": code}
+		if perr.RetryAfterMs > 0 {
+			payload["retryAfterMs"] = perr.RetryAfterMs
+		}
+		_ = json.NewEncoder(w).Encode(payload)
+	}
+	resolveTarget := func(body struct {
+		Invitation string
+		IP         string
+		Port       int
+		Pin        string
+		Channel    string
+	}) (lanInvite, *pairError) {
+		channel := strings.TrimSpace(body.Channel)
+		if channel == "" {
+			channel = "lan"
+		}
+		if channel != "lan" && channel != "tailscale" {
+			return lanInvite{}, newPairError(http.StatusBadRequest, "invalid_channel")
+		}
+		var invite lanInvite
+		if strings.TrimSpace(body.Invitation) != "" {
+			if strings.TrimSpace(body.IP) != "" || body.Port != 0 || strings.TrimSpace(body.Pin) != "" {
+				return lanInvite{}, newPairError(http.StatusBadRequest, "invalid_pairing_request")
+			}
+			var err error
+			invite, err = parseDeviceInvite(strings.TrimSpace(body.Invitation), channel)
+			if err != nil {
+				if errors.Is(err, errLegacyPairingCode) {
+					return lanInvite{}, newPairError(http.StatusBadRequest, "legacy_pairing_code")
+				}
+				return lanInvite{}, newPairError(http.StatusBadRequest, "invalid_invitation")
+			}
+		} else {
+			addr, port, err := parseIPPortInput(body.IP, body.Port)
+			if err != nil || !pairingEndpoint(addr, channel) {
+				return lanInvite{}, newPairError(http.StatusBadRequest, "invalid_device")
+			}
+			invite = lanInvite{
+				ip: addr.String(), port: port, channel: channel, manual: true, source: "ip",
+			}
+		}
+		if pin := strings.ToLower(strings.TrimSpace(body.Pin)); pin != "" {
+			if !isValidSha256Hex(pin) {
+				return lanInvite{}, newPairError(http.StatusBadRequest, "invalid_device_key")
+			}
+			invite.pin = pin
+		}
+		if channel == "tailscale" && !h.hasPhone(invite.ip) {
+			return lanInvite{}, newPairError(http.StatusNotFound, "device_not_found")
+		}
+		return invite, nil
+	}
+	api("/api/easytier", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		switch r.Method {
+		case http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "view": easy.View(), "status": easy.Status(),
+			})
+		case http.MethodPost:
+			var cfg easytier.Config
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&cfg); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "invalid_config"})
+				return
+			}
+			if _, err := easy.Update(cfg); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "view": easy.View(), "status": easy.Status(),
+			})
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
 	})
-	api("/api/lan/pair", func(w http.ResponseWriter, r *http.Request) {
+	api("/api/lan/prepare", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "post only", http.StatusMethodNotAllowed)
 			return
@@ -891,65 +976,126 @@ func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet,
 		var body struct {
 			Invitation string
 			IP         string
-			Code       string
+			Port       int
 			Pin        string
 			Channel    string
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
-			http.Error(w, "invalid local invitation", http.StatusBadRequest)
+			writePairError(w, newPairError(http.StatusBadRequest, "invalid_pairing_request"))
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		invite, perr := resolveTarget(body)
+		if perr != nil {
+			writePairError(w, perr)
+			return
+		}
+		if invite.pin == "" {
+			if saved := proxies.pinFor(invite.ip); saved != "" {
+				invite.pin = saved
+			}
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 		defer cancel()
-		channel := body.Channel
+		base := map[string]any{
+			"ip": invite.ip, "port": invite.port, "channel": invite.channel, "source": invite.source,
+		}
+		if invite.pin == "" {
+			pin, err := proxies.probeKeyAt(ctx, invite.ip, invite.port)
+			if err != nil {
+				code := "phone_unreachable"
+				if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					code = "phone_timeout"
+				}
+				writePairError(w, newPairError(http.StatusBadGateway, code))
+				return
+			}
+			base["needsPinConfirmation"] = true
+			base["pin"] = pin
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(base)
+			return
+		}
+		probe, perr := proxies.probePair(ctx, invite, device())
+		if perr != nil {
+			writePairError(w, perr)
+			return
+		}
+		base["needsPinConfirmation"] = false
+		base["pin"] = invite.pin
+		base["pairingOpen"] = probe.PairingOpen
+		base["expiresAtMs"] = probe.ExpiresAtMs
+		base["passwordRequired"] = probe.PasswordRequired
+		base["trustedEnvironment"] = probe.TrustedEnvironment
+		base["phoneName"] = probe.PhoneName
+		base["phoneModel"] = probe.PhoneModel
+		base["name"] = probe.PhoneName
+		base["model"] = probe.PhoneModel
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(base)
+	})
+	api("/api/lan/pair", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "post only", http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			IP       string
+			Port     int
+			Pin      string
+			Password string
+			Channel  string
+			Via      string
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+			writePairError(w, newPairError(http.StatusBadRequest, "invalid_pairing_request"))
+			return
+		}
+		channel := strings.TrimSpace(body.Channel)
 		if channel == "" {
 			channel = "lan"
 		}
-		var invite lanInvite
-		var err error
-		if body.Invitation != "" && body.IP == "" && body.Code == "" && body.Pin == "" {
-			invite, err = parseDeviceInvite(body.Invitation, channel)
-			if err != nil {
-				http.Error(w, "invalid local invitation", http.StatusBadRequest)
-				return
-			}
-		} else if body.Invitation == "" {
-			addr, parseErr := netip.ParseAddr(body.IP)
-			if parseErr != nil || !pairingEndpoint(addr, channel) || !validPairingCode(body.Code) ||
-				!isValidSha256Hex(body.Pin) || body.Pin != strings.ToLower(body.Pin) {
-				http.Error(w, "invalid pairing codes", http.StatusBadRequest)
-				return
-			}
-			if !h.hasPairingDevice(addr, channel) {
-				http.Error(w, "local device not found", http.StatusNotFound)
-				return
-			}
-			invite = lanInvite{ip: addr.String(), pin: body.Pin, code: body.Code, manual: true}
-		} else {
-			http.Error(w, "invalid local invitation", http.StatusBadRequest)
+		if channel != "lan" && channel != "tailscale" {
+			writePairError(w, newPairError(http.StatusBadRequest, "invalid_channel"))
 			return
 		}
-		if channel == "tailscale" && !h.hasPhone(invite.ip) {
-			http.Error(w, "Tailscale device not found", http.StatusNotFound)
+		addr, port, err := parseIPPortInput(body.IP, body.Port)
+		pin := strings.ToLower(strings.TrimSpace(body.Pin))
+		if err != nil || !pairingEndpoint(addr, channel) || !isValidSha256Hex(pin) {
+			writePairError(w, newPairError(http.StatusBadRequest, "invalid_pairing_request"))
 			return
 		}
-		invite.localOnly = body.Channel != ""
-		p, err := proxies.pairInvite(ctx, invite, device())
-		if err != nil {
-			if errors.Is(err, errLANKeyMismatch) {
-				http.Error(w, "verification code differs", http.StatusPreconditionFailed)
-				return
-			}
-			http.Error(w, "unverified local device", http.StatusBadGateway)
+		if channel == "tailscale" && !h.hasPhone(addr.String()) {
+			writePairError(w, newPairError(http.StatusNotFound, "device_not_found"))
+			return
+		}
+		via := strings.TrimSpace(body.Via)
+		source := "ip"
+		if via == "qr" {
+			source = "qr"
+		}
+		invite := lanInvite{
+			ip: addr.String(), port: port, pin: pin, channel: channel, source: source,
+			manual:    source != "qr",
+			localOnly: channel == "tailscale",
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		defer cancel()
+		p, perr := proxies.pairInvite(ctx, invite, device(), body.Password)
+		if perr != nil {
+			writePairError(w, perr)
 			return
 		}
 		if p.Route == "accountless" {
 			h.rememberAccountless(p)
-		} else if p.Route == "lan" {
-			h.rememberLAN(p)
+		}
+		if savedAddr, err := netip.ParseAddr(invite.ip); err == nil && lanAddress(savedAddr) {
+			h.rememberLAN(phone{
+				Name: p.Name, IP: invite.ip, Port: invite.port, Online: true, Route: "lan",
+				DisplayName: p.DisplayName, Model: p.Model,
+			})
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(p)
+		_ = json.NewEncoder(w).Encode(p)
 	})
 	api("/api/tailcat/invite", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || proxies.accountless == nil {
@@ -989,69 +1135,96 @@ func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet,
 		}
 		var body struct {
 			IP, Name string
+			Port     int
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 			http.Error(w, "invalid device", http.StatusBadRequest)
 			return
 		}
-		body.IP = strings.TrimSpace(body.IP)
-		if !h.hasPhone(body.IP) && proxies.pinFor(body.IP) == "" {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusForbidden)
-			json.NewEncoder(w).Encode(map[string]any{"error": "unknown phone"})
+		rawInput := strings.TrimSpace(body.IP)
+		addr, inputPort, parseErr := parseIPPortInput(rawInput, body.Port)
+		if parseErr != nil || !phoneEndpoint(addr) {
+			http.Error(w, "invalid device", http.StatusBadRequest)
 			return
 		}
+		ip := addr.String()
+		_, embeddedPortErr := netip.ParseAddrPort(rawInput)
+		explicitPort := body.Port != 0 || embeddedPortErr == nil
+		if !explicitPort {
+			inputPort = proxies.portFor(ip)
+		}
+		hintPort := 0
+		if explicitPort {
+			hintPort = inputPort
+		}
 		w.Header().Set("Content-Type", "application/json")
-		if proxies.pinFor(body.IP) == "" {
+		if !h.hasPhone(ip) && proxies.pinFor(ip) == "" {
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "unknown phone"})
+			return
+		}
+		if proxies.pinFor(ip) == "" {
 			ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
-			pin, err := proxies.probeKey(ctx, body.IP)
+			pin, err := proxies.probeKeyAt(ctx, ip, hintPort)
 			cancel()
 			if err != nil {
 				w.WriteHeader(http.StatusBadGateway)
-				json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "phone_unreachable"})
 				return
 			}
-			if !proxies.adoptKnownLANKey(body.IP, pin) {
-				json.NewEncoder(w).Encode(map[string]any{
-					"needsTrust": true,
-					"ip":         strings.TrimSpace(body.IP),
-					"name":       body.Name,
-					"pin":        pin,
+			if !lanAddress(addr) || !proxies.adoptKnownLANKey(ip, pin) {
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"error": "pairing_required", "needsPairing": true,
+					"ip": ip, "port": inputPort, "name": body.Name, "pin": pin,
 				})
 				return
 			}
 		}
-		id, _ := netip.ParseAddr(body.IP)
-		expected := proxies.pinFor(body.IP)
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		target := proxies.findRoute(ctx, id, body.IP, expected, true)
+		expected := proxies.pinFor(ip)
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+		target := proxies.findRoute(ctx, addr, ip, hintPort, expected, true)
 		cancel()
-		if target == nil || expected == "" || expected != proxies.pinFor(body.IP) {
-			// Report a changed key only for the address the owner chose and when no trusted route worked.
-			check, stop := context.WithTimeout(r.Context(), 1500*time.Millisecond)
-			if key, err := proxies.probeKey(check, body.IP); err == nil && key != expected && expected == proxies.pinFor(body.IP) {
-				h.push(map[string]any{"type": "pin_mismatch", "ip": body.IP, "name": body.Name, "oldPin": expected, "newPin": key})
+		if target == nil || expected == "" || expected != proxies.pinFor(ip) {
+			// A changed key is reported as a pairing action only; it is never auto-trusted.
+			check, stop := context.WithTimeout(r.Context(), 1800*time.Millisecond)
+			if key, err := proxies.probeKeyAt(check, ip, hintPort); err == nil && key != expected && expected == proxies.pinFor(ip) {
+				h.push(map[string]any{"type": "pin_mismatch", "ip": ip, "name": body.Name, "oldPin": expected, "newPin": key, "port": inputPort})
+				stop()
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"error": "key_mismatch", "needsPairing": true,
+					"ip": ip, "port": inputPort, "name": body.Name, "pin": key,
+				})
+				return
 			}
 			stop()
 			w.WriteHeader(http.StatusBadGateway)
-			json.NewEncoder(w).Encode(map[string]any{"error": "phone_unreachable"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "phone_unreachable"})
 			return
 		}
-		port, proxyKey, err := proxies.open(body.IP, body.Name)
+		if lanAddress(addr) && explicitPort {
+			if err := proxies.updateStoredPort(ip, inputPort); err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]any{"error": "save_failed"})
+				return
+			}
+		}
+		port, proxyKey, err := proxies.open(ip, body.Name)
 		if err != nil {
 			w.WriteHeader(http.StatusBadGateway)
-			json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
 			return
 		}
 		proxies.mu.Lock()
-		p := proxies.byIP[id]
+		p := proxies.byIP[addr]
 		proxies.mu.Unlock()
 		if p != nil {
-			proxies.setRoute(id, p, target)
+			proxies.setRoute(addr, p, target)
 		}
-		json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"url":      fmt.Sprintf("http://127.0.0.1:%d/_dd_auth?k=%s", port, url.QueryEscape(proxyKey)),
-			"endpoint": proxies.endpoint(body.IP),
+			"endpoint": proxies.endpoint(ip),
 		})
 	})
 	api("/api/route", func(w http.ResponseWriter, r *http.Request) {
@@ -1113,10 +1286,16 @@ func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet,
 			http.Error(w, "invalid device", http.StatusBadRequest)
 			return
 		}
-		if err := proxies.resetPin(body.IP, body.NewPin, body.Forget); err != nil {
+		if !body.Forget || strings.TrimSpace(body.NewPin) != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "pairing_required"})
+			return
+		}
+		if err := proxies.resetPin(body.IP, "", true); err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -1185,6 +1364,7 @@ func shellHandler(h *hub, key, shellHost, shellOrigin string, proxies *proxySet,
 type phone struct {
 	Name         string `json:"name"`
 	IP           string `json:"ip"`
+	Port         int    `json:"port,omitempty"`
 	Online       bool   `json:"online"`
 	Checking     bool   `json:"checking,omitempty"`
 	Discoverable bool   `json:"discoverable,omitempty"`
@@ -1541,8 +1721,10 @@ type proxySet struct {
 	tailcatPairing tailcatPairing
 	closed         bool
 	pins           map[string]string // Immutable between writes, accessed under mu.
+	devicePorts    map[string]int    // Paired LAN ports by normalized IP, accessed under mu.
 	ports          map[string]int    // Retains each page's browser storage, accessed under mu.
 	selected       netip.Addr        // The last tunnel opened by the controller window.
+	easyTier       *easytier.Manager
 }
 
 func (ps *proxySet) dial(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -1551,6 +1733,26 @@ func (ps *proxySet) dial(ctx context.Context, network, addr string) (net.Conn, e
 	}
 	if endpoint, err := netip.ParseAddrPort(addr); err == nil {
 		if lanAddress(endpoint.Addr()) {
+			// LAN direct first (short timeout), then the loopback EasyTier SOCKS5 proxy if running,
+			// then the system routed/Tailscale path.
+			shortDirect := func(dctx context.Context, local net.TCPAddr, address string) (net.Conn, error) {
+				d := net.Dialer{LocalAddr: &local, Timeout: 900 * time.Millisecond}
+				return d.DialContext(dctx, "tcp4", address)
+			}
+			shortRouted := func(dctx context.Context, address string) (net.Conn, error) {
+				d := net.Dialer{Timeout: 900 * time.Millisecond}
+				return d.DialContext(dctx, "tcp4", address)
+			}
+			if conn, err := dialLanEndpoint(ctx, lanNetworks(), addr, shortDirect, shortRouted); err == nil {
+				return conn, nil
+			}
+			if ps.easyTier != nil {
+				if proxy, ok := ps.easyTier.SocksAddr(); ok {
+					if conn, err := easytier.OpenSocks5(ctx, proxy, addr); err == nil {
+						return conn, nil
+					}
+				}
+			}
 			return dialLan(ctx, network, addr)
 		}
 		if accountlessPrefix.Contains(endpoint.Addr()) {
@@ -1622,10 +1824,25 @@ func proxyAuthMiddleware(proxyHost, proxyOrigin, shellOrigin, cookieName, cookie
 // probeKey completes a TLS-only handshake with the phone (sending zero HTTP bytes) to read its SPKI SHA-256
 // so the owner can verify the code in the trusted desktop shell before any remote HTML/JS is loaded.
 func (ps *proxySet) probeKey(ctx context.Context, ip string) (string, error) {
-	addr, target, err := phoneTarget(ip)
-	if err != nil {
-		return "", err
+	return ps.probeKeyAt(ctx, ip, 0)
+}
+
+func (ps *proxySet) probeKeyAt(ctx context.Context, ip string, hintPort int) (string, error) {
+	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil || !phoneEndpoint(addr) {
+		return "", errors.New("invalid device address")
 	}
+	port := hintPort
+	if port == 0 {
+		port = ps.portFor(addr.String())
+	}
+	if tsaddr.IsTailscaleIP(addr) || accountlessPrefix.Contains(addr) {
+		port = defaultPhonePort
+	}
+	if !validPort(port) {
+		return "", errors.New("invalid port")
+	}
+	target := makePhoneTarget(addr, port)
 	rawConn, err := ps.dial(ctx, "tcp", target.Host)
 	if err != nil {
 		return "", err
@@ -1654,7 +1871,6 @@ func (ps *proxySet) probeKey(ctx context.Context, ip string) (string, error) {
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
 		return "", err
 	}
-	_ = addr
 	if !isValidSha256Hex(gotPin) {
 		return "", errors.New("missing phone key")
 	}
@@ -1808,22 +2024,10 @@ func (ps *proxySet) listen(ip string) (net.Listener, error) {
 	}
 }
 
-func phoneEndpoint(addr netip.Addr) bool {
-	return tsaddr.IsTailscaleIP(addr) || lanAddress(addr) || accountlessPrefix.Contains(addr)
-}
-
-func phoneTarget(ip string) (netip.Addr, *url.URL, error) {
+func (ps *proxySet) open(ip, name string) (int, string, error) {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil || addr.Zone() != "" || !phoneEndpoint(addr) {
-		return netip.Addr{}, nil, errors.New("invalid device address")
-	}
-	return addr, &url.URL{Scheme: "https", Host: net.JoinHostPort(addr.String(), phonePort)}, nil
-}
-
-func (ps *proxySet) open(ip, name string) (int, string, error) {
-	addr, target, err := phoneTarget(ip)
-	if err != nil {
-		return 0, "", err
+		return 0, "", errors.New("invalid device address")
 	}
 	ip = addr.String()
 	ps.mu.Lock()
@@ -1832,6 +2036,7 @@ func (ps *proxySet) open(ip, name string) (int, string, error) {
 	if ps.closed || expected == "" {
 		return 0, "", errors.New("device proxy is unavailable")
 	}
+	target := makePhoneTarget(addr, ps.portLocked(ip))
 	if p, ok := ps.byIP[addr]; ok {
 		ps.selectProxy(addr, p)
 		p.probePath(ps, false)
@@ -1956,6 +2161,7 @@ func (ps *proxySet) open(ip, name string) (int, string, error) {
 
 type pinnedPhone struct {
 	IP   string `json:"ip"`
+	Port int    `json:"port,omitempty"`
 	Pin  string `json:"pin"`
 	Name string `json:"name,omitempty"`
 }
@@ -1980,7 +2186,7 @@ func (ps *proxySet) allPins() []pinnedPhone {
 		if name == "" {
 			name = names[ip]
 		}
-		out = append(out, pinnedPhone{IP: ip, Pin: pin, Name: name})
+		out = append(out, pinnedPhone{IP: ip, Port: ps.portFor(ip), Pin: pin, Name: name})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {
@@ -2032,6 +2238,21 @@ func (ps *proxySet) resetPin(ip, newPin string, forget bool) error {
 		return err
 	}
 	ps.pins = pins
+	if forget {
+		if ports := ps.devicePortsLocked(); len(ports) > 0 {
+			next := maps.Clone(ports)
+			for _, addr := range affected {
+				delete(next, addr.String())
+			}
+			if len(next) != len(ports) {
+				if raw, err := json.Marshal(next); err == nil {
+					if err := writeFileAtomic(filepath.Join(ps.dir, devicePortsFile), raw, 0o600); err == nil {
+						ps.devicePorts = next
+					}
+				}
+			}
+		}
+	}
 	var closing []*proxy
 	for _, addr := range affected {
 		p := ps.byIP[addr]
@@ -2069,16 +2290,16 @@ func (ps *proxySet) resetPin(ip, newPin string, forget bool) error {
 	if ps.hub != nil {
 		for _, addr := range affected {
 			ip := addr.String()
-			ps.hub.push(map[string]any{"type": "phone_pin", "ip": ip, "pin": pins[ip]})
+			ps.hub.push(map[string]any{"type": "phone_pin", "ip": ip, "pin": pins[ip], "port": ps.portFor(ip)})
 		}
 	}
 	return nil
 }
 
 func (ps *proxySet) writeToken(ip, expected, token string) error {
-	addr, _, err := phoneTarget(strings.TrimSpace(ip))
-	if err != nil {
-		return err
+	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil || addr.Zone() != "" || !phoneEndpoint(addr) {
+		return errors.New("invalid device address")
 	}
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
@@ -2165,7 +2386,7 @@ func (ps *proxySet) pin(ip string, raw [][]byte) error {
 			name = ps.hub.phoneName(ip)
 		}
 		if ps.hub != nil {
-			ps.hub.push(map[string]any{"type": "pin_mismatch", "ip": ip, "name": name, "oldPin": want, "newPin": got})
+			ps.hub.push(map[string]any{"type": "pin_mismatch", "ip": ip, "name": name, "oldPin": want, "newPin": got, "port": ps.portFor(ip)})
 		}
 		return errors.New("the phone's key changed")
 	}

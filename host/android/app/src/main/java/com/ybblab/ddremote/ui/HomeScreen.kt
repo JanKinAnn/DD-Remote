@@ -4,10 +4,8 @@
 package com.ybblab.ddremote.ui
 
 import android.Manifest
-import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,12 +46,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ybblab.ddremote.NotificationGate
 import com.ybblab.ddremote.R
 import com.ybblab.ddremote.RemoteApp
+import com.ybblab.ddremote.RemoteHttpServer
 import com.ybblab.ddremote.RemoteService
 import com.ybblab.ddremote.Sessions
+import com.ybblab.ddremote.TrustStore
 import com.ybblab.ddremote.tailnet.TailnetState
 import com.ybblab.ddremote.tailnet.TailcatInvitations
 import com.ybblab.ddremote.ui.icons.RemoteIcons
@@ -531,10 +534,14 @@ private enum class PairingView(val title: Int) {
     LAN(R.string.lan_title), TAILCAT(R.string.ui_pair_tailcat_title), TAILSCALE(R.string.ui_pair_account_title)
 }
 
-/** Select a connection method before verifying the owner and preparing its pairing invitation. */
+/**
+ * Add a controller. Entering the LAN/QR or Tailscale view opens a five-minute pairing window; leaving the view,
+ * backgrounding the app, stopping remote service or expiry closes it. Tailcat keeps its own invitation flow.
+ */
 @Composable
 fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val lan by app.lan.state.collectAsStateWithLifecycle()
     val tailnet by app.tailnet.state.collectAsStateWithLifecycle()
     val snapshot by app.sessions.snapshot.collectAsStateWithLifecycle()
@@ -543,84 +550,87 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
     val problem by app.sessions.problem.collectAsStateWithLifecycle()
     val tailcatInvite by app.accountless.invitations.view.collectAsStateWithLifecycle()
     val running = remoteEnabled && snapshot.state == RemoteService.State.RUNNING
-    val checkTitle = stringResource(R.string.ui_owner_check_pair)
 
     var pairingView by rememberSaveable { mutableStateOf<PairingView?>(null) }
-    var renewal by remember { mutableIntStateOf(0) }
     var requestedLan by remember { mutableStateOf(false) }
-    var requestedTailnetCode by remember { mutableStateOf(false) }
-    var verified by remember { mutableStateOf(false) }
-    var needsScreenLock by remember { mutableStateOf(false) }
-    var invitation by remember { mutableStateOf<Sessions.Invitation?>(null) }
     var knownDevices by remember { mutableStateOf(emptySet<String>()) }
-    var verificationSignal by remember { mutableStateOf<android.os.CancellationSignal?>(null) }
+    var windowRefresh by remember { mutableIntStateOf(0) }
+    var window by remember { mutableStateOf<TrustStore.WindowInfo?>(null) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var pin by remember { mutableStateOf("") }
+    var screenStarted by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     var cancelTailcat by remember { mutableStateOf(false) }
     var leaveAfterCancel by remember { mutableStateOf(false) }
-    fun promptOwner(onConfirmed: () -> Unit) {
-        verificationSignal?.cancel()
-        verificationSignal = null
-        if (context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true) {
-            app.trust.cancelPairingCode()
-            verified = false
-            invitation = null
-            needsScreenLock = true
-        } else {
-            verificationSignal = confirmOwner(
-                context = context,
-                title = checkTitle,
-                onCancelled = { verificationSignal = null },
-                onConfirmed = {
-                    verificationSignal = null
-                    onConfirmed()
-                },
-            )
-        }
-    }
-    suspend fun issueInvitation() {
-        knownDevices = app.trust.listDevices().map { it.id }.toSet()
-        invitation = app.sessions.invite()
-        if (invitation == null) {
-            verified = false
-            needsScreenLock = true
-        }
-    }
     val view = pairingView
-    val address = when (view) {
-        PairingView.LAN -> lan.address
-        PairingView.TAILSCALE -> tailnet.address.takeIf { tailnet.status == TailnetState.Status.RUNNING }
-        else -> null
-    }
-    LaunchedEffect(view) {
-        if (view == PairingView.TAILSCALE) {
-            if (app.tailnet.enabled && tailnet.status == TailnetState.Status.OFF) app.tailnet.start()
-        } else if (view != null && !verified) {
-            promptOwner { if (pairingView == view) verified = true }
+    val hostingWindow = view == PairingView.LAN || view == PairingView.TAILSCALE
+    val windowWanted = screenStarted && running && hostingWindow
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> screenStarted = true
+                Lifecycle.Event.ON_STOP -> {
+                    screenStarted = false
+                    app.trust.cancelPairingWindow()
+                }
+                else -> Unit
+            }
         }
-    }
-    DisposableEffect(Unit) {
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            verificationSignal?.cancel()
-            verificationSignal = null
-            app.trust.cancelPairingCode()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            app.trust.cancelPairingWindow()
             app.accountless.cancelPairingInvitation(keepReceipt = true)
         }
     }
-    val canIssue = verified && running && address != null && (view != PairingView.TAILSCALE || requestedTailnetCode)
-    LaunchedEffect(canIssue, view, address, renewal) {
-        if (canIssue) issueInvitation()
-        else if (invitation != null) {
-            app.trust.cancelPairingCode()
-            invitation = null
+    LaunchedEffect(view) {
+        knownDevices = app.trust.listDevices().map { it.id }.toSet()
+        if (view == PairingView.TAILSCALE) {
+            if (app.tailnet.enabled && tailnet.status == TailnetState.Status.OFF) app.tailnet.start()
+        } else if (view == PairingView.LAN) {
+            if (!app.lan.state.value.enabled && !requestedLan) {
+                requestedLan = true
+                app.lan.setEnabled(true)
+            }
         }
     }
-    fun backFromInvite() {
-        verificationSignal?.cancel()
-        verificationSignal = null
-        app.trust.cancelPairingCode()
-        app.accountless.cancelPairingInvitation(keepReceipt = true)
-        invitation = null
-        requestedTailnetCode = false
-        pairingView = null
+    LaunchedEffect(view) {
+        if (view == PairingView.LAN || view == PairingView.TAILSCALE) {
+            pin = withContext(Dispatchers.IO) {
+                runCatching { com.ybblab.ddremote.TlsIdentity.publicKeySha256(context) }.getOrDefault("")
+            }
+        } else {
+            pin = ""
+        }
+    }
+    // Opening or changing the pairing view starts a fresh window; leaving or losing visibility closes it at once.
+    LaunchedEffect(windowWanted, view, windowRefresh) {
+        if (!windowWanted) {
+            app.trust.cancelPairingWindow()
+            window = null
+            return@LaunchedEffect
+        }
+        app.lock.onPairingWindowOpened()
+        window = app.trust.beginPairingWindow()
+        while (true) {
+            val now = System.currentTimeMillis()
+            val info = app.trust.pairingWindow()
+            nowMs = now
+            window = info
+            if (info == null) break
+            delay(500)
+        }
+    }
+    val added = remember(trustVersion, knownDevices) {
+        app.trust.listDevices().firstOrNull { it.id !in knownDevices }
+    }
+    val left = window?.let { ((it.expiresAtMs - nowMs) / 1000).coerceAtLeast(0) } ?: 0L
+    val newWindow: () -> Unit = {
+        if (windowWanted) {
+            app.lock.onPairingWindowOpened()
+            app.trust.refreshPairingWindow()
+            windowRefresh++
+        }
     }
     val tailcatActive = when (tailcatInvite.phase) {
         TailcatInvitations.Phase.STARTING, TailcatInvitations.Phase.READY,
@@ -631,11 +641,17 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
         leaveAfterCancel = leave
         cancelTailcat = true
     }
+    fun leaveCurrent() {
+        app.trust.cancelPairingWindow()
+        app.accountless.cancelPairingInvitation(keepReceipt = true)
+        window = null
+        pairingView = null
+    }
     fun navigateBack() {
         when {
             view == PairingView.TAILCAT && tailcatActive -> requestCancelTailcat(leave = true)
             view == PairingView.TAILCAT && tailcatInvite.phase == TailcatInvitations.Phase.COMPLETE -> onBack()
-            view != null -> backFromInvite()
+            view != null -> leaveCurrent()
             else -> onBack()
         }
     }
@@ -646,46 +662,13 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
             stringResource(R.string.ui_pair_tailcat_cancel_confirm),
             onConfirm = {
                 cancelTailcat = false
-                if (leaveAfterCancel) backFromInvite() else app.accountless.cancelPairingInvitation()
+                if (leaveAfterCancel) leaveCurrent() else app.accountless.cancelPairingInvitation()
             },
             onDismiss = { cancelTailcat = false },
         )
     }
     LaunchedEffect(tailcatActive) {
         if (!tailcatActive) cancelTailcat = false
-    }
-    if (needsScreenLock) {
-        ConfirmDialog(
-            stringResource(R.string.ui_password_screen_lock), stringResource(R.string.ui_pair_screen_lock_desc),
-            stringResource(R.string.ui_open_settings),
-            onConfirm = {
-                needsScreenLock = false
-                context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-            },
-            onDismiss = { needsScreenLock = false },
-        )
-    }
-    val added = remember(trustVersion, knownDevices, invitation) {
-        app.trust.listDevices().firstOrNull { invitation != null && it.id !in knownDevices }
-    }
-    val current = invitation
-    var now by remember(current) { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(current) {
-        if (current == null) return@LaunchedEffect
-        while (now < current.expiresAtMs) {
-            delay(1_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    val left = if (current == null) 0 else ((current.expiresAtMs - now) / 1000).coerceAtLeast(0)
-    val newCode: () -> Unit = {
-        promptOwner {
-            if (pairingView == view) {
-                verified = true
-                if (view == PairingView.TAILSCALE) requestedTailnetCode = true
-                renewal++
-            }
-        }
     }
     BackHandler(view != null && added == null) { navigateBack() }
     val title = view?.title ?: R.string.ui_add_device
@@ -694,31 +677,28 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
     }) { padding ->
         val pageModifier = Modifier.padding(padding)
         if (view == PairingView.TAILSCALE) {
-            TailnetPairingContent(app, tailnet, pageModifier, added?.name, current, left, running, remoteEnabled,
-                problem != null, newCode, onBack)
+            TailnetPairingContent(app, tailnet, pageModifier, added?.name, pin, window, left, running,
+                remoteEnabled, problem != null, newWindow, onBack)
             return@SubScreen
         }
-        if (view == PairingView.TAILCAT && verified && running) {
+        if (view == PairingView.TAILCAT && running) {
             TailcatInviteContent(app, tailcatInvite, pageModifier, onDone = onBack,
-                onCancel = { requestCancelTailcat(leave = false) })
+                onCancel = { requestCancelTailcat(leave = false) }, onEnable = { app.accountless.start() })
             return@SubScreen
         }
-        var showCode by remember(view) { mutableStateOf(false) }
-        val qrAvailable = address != null && current?.fingerprint?.isNotEmpty() == true
         key(view) {
             PairingPage(pageModifier, actions = {
                 when {
                     view == null -> Unit
-                    !verified -> PrimaryActionButton(stringResource(R.string.ui_pair_verify_action), onClick = {
-                        promptOwner { if (pairingView == view) verified = true }
-                    })
                     added != null -> PrimaryActionButton(stringResource(R.string.ui_done), onClick = onBack)
                     !remoteEnabled -> PrimaryActionButton(stringResource(R.string.ui_turn_on_now), onClick = { app.sessions.setEnabled(true) })
-                    running && view == PairingView.LAN && address == null && !lan.enabled -> PrimaryActionButton(stringResource(R.string.ui_lan_pair_enable), onClick = {
-                        requestedLan = true
-                        app.lan.setEnabled(true)
-                    })
-                    running && current != null -> PairingCodeActions(current, left, showCode || !qrAvailable, newCode)
+                    running && view == PairingView.LAN && !lan.enabled -> PrimaryActionButton(
+                        stringResource(R.string.ui_lan_pair_enable),
+                        onClick = {
+                            requestedLan = true
+                            app.lan.setEnabled(true)
+                        },
+                    )
                 }
             }) content@{
                 if (view == null) {
@@ -739,30 +719,6 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
                     }
                     return@content
                 }
-                if (!verified) {
-                    Card {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(44.dp).background(Ink.fill, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(RemoteIcons.Lock, null, tint = Ink.primary, modifier = Modifier.size(20.dp))
-                            }
-                            Text(
-                                stringResource(R.string.ui_pair_verify_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Ink.primary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 14.dp),
-                            )
-                            Text(
-                                stringResource(R.string.ui_pair_verify_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Ink.secondary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
-                    return@content
-                }
                 if (added != null) {
                     PairingAdded(added.name)
                     return@content
@@ -776,20 +732,26 @@ fun AddDeviceScreen(app: RemoteApp, onBack: () -> Unit) {
                     else GroupFooter(stringResource(R.string.ui_add_not_on), warning = true)
                     return@content
                 }
-                if (address == null) {
-                    GroupFooter(stringResource(if (lan.enabled || requestedLan) R.string.ui_lan_pair_network else R.string.ui_lan_pair_hint))
+                if (view == PairingView.TAILCAT) {
+                    PairingWaitingStatus(R.string.ui_pair_tailcat_wait)
                     return@content
                 }
-                current ?: return@content
-                if (qrAvailable) PairingFormat(showCode, { showCode = it })
-                if (showCode || !qrAvailable) {
-                    PairingCodeCard(current, left)
-                    GroupFooter(stringResource(R.string.ui_pair_code_instruction))
-                } else {
-                    PairingQrCard(current, address, left)
+                if (view == PairingView.TAILSCALE) return@content
+                if (!lan.enabled) {
+                    GroupFooter(stringResource(R.string.ui_lan_pair_hint))
+                    return@content
                 }
-                if (left > 0) {
-                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+                val address = lan.address
+                val port = lan.port
+                if (!lan.listenerReady || address == null || port == null) {
+                    GroupFooter(stringResource(R.string.ui_lan_pair_network), warning = true)
+                    return@content
+                }
+                val qr = if (pin.length == 64) "ddremote://lan?v=2&ip=$address&port=$port&key=$pin" else null
+                PairingAddressCard(address, port, pin, window, left, qr)
+                if (window != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         PairingWaitingStatus(R.string.ui_add_waiting)
                     }
                 }
@@ -820,17 +782,70 @@ private fun PairingPage(
 }
 
 @Composable
+private fun PairingAddressCard(
+    address: String,
+    port: Int,
+    pin: String,
+    window: TrustStore.WindowInfo?,
+    left: Long,
+    qrContent: String?,
+) {
+    val context = LocalContext.current
+    val endpoint = "$address:$port"
+    val groupedPin = remember(pin) { pin.lowercase().chunked(8).joinToString(" ") }
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.ui_pair_address_label), style = MaterialTheme.typography.labelMedium, color = Ink.secondary)
+            Text(
+                endpoint,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 22.sp),
+                color = Ink.primary,
+                modifier = Modifier.padding(top = 4.dp).clip(AppShapes.Control).clickable {
+                    copy(context, endpoint, R.string.ui_pair_address_copied, sensitive = true)
+                },
+            )
+            if (qrContent != null && window != null) {
+                val bitmap = remember(qrContent) { generateQrBitmap(qrContent).asImageBitmap() }
+                Image(bitmap, contentDescription = stringResource(R.string.ui_pair_show_qr),
+                    modifier = Modifier.padding(top = 12.dp).size(204.dp))
+                Text(stringResource(R.string.ui_pair_qr_instruction), style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center, color = Ink.secondary, modifier = Modifier.padding(top = 8.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            SettingDivider()
+            Text(stringResource(R.string.ui_pair_pin_label), style = MaterialTheme.typography.labelMedium,
+                color = Ink.secondary, modifier = Modifier.padding(top = 12.dp))
+            if (pin.length == 64) {
+                Text(
+                    groupedPin,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, lineHeight = 20.sp),
+                    color = Ink.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp).clip(AppShapes.Control).clickable {
+                        copy(context, pin, R.string.ui_copied, sensitive = false)
+                    },
+                )
+            } else {
+                CircularProgressIndicator(Modifier.padding(top = 8.dp).size(16.dp), strokeWidth = 2.dp, color = Ink.secondary)
+            }
+            PairingInviteTime(left)
+        }
+    }
+}
+
+@Composable
 private fun TailnetPairingContent(
     app: RemoteApp,
     tailnet: TailnetState,
     modifier: Modifier,
     addedName: String?,
-    invitation: Sessions.Invitation?,
+    pin: String,
+    window: TrustStore.WindowInfo?,
     left: Long,
     running: Boolean,
     remoteEnabled: Boolean,
     startupFailed: Boolean,
-    onNewCode: () -> Unit,
+    onNewWindow: () -> Unit,
     onDone: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -852,12 +867,16 @@ private fun TailnetPairingContent(
         }
     }
     val ready = signedIn && tailnet.online && !tailnet.tagged && tailnet.address != null
+    val endpoint = tailnet.address?.takeIf { ready }
     PairingPage(modifier, actions = {
         when {
             addedName != null -> PrimaryActionButton(stringResource(R.string.ui_done), onClick = onDone)
             signedIn && !remoteEnabled -> PrimaryActionButton(stringResource(R.string.ui_turn_on_now), onClick = { app.sessions.setEnabled(true) })
-            ready && running && invitation != null -> PairingCodeActions(invitation, left, showCode = true, onNewCode = onNewCode)
-            ready && running -> PrimaryActionButton(stringResource(R.string.ui_pair_account_create_code), onClick = onNewCode)
+            ready && running && window != null && endpoint != null -> PrimaryActionButton(
+                stringResource(R.string.ui_pair_copy_address),
+                onClick = { copy(context, "$endpoint:${RemoteHttpServer.TAILNET_PORT}", R.string.ui_pair_address_copied, sensitive = true) },
+            )
+            ready && running && endpoint != null -> PrimaryActionButton(stringResource(R.string.ui_pair_new_window), onClick = onNewWindow)
             !signedIn && !needsApproval && manager.available -> PrimaryActionButton(
                 stringResource(R.string.ui_pair_account_sign_in_action), enabled = !starting && !openBrowser, onClick = {
                     browserFailed = false
@@ -868,6 +887,9 @@ private fun TailnetPairingContent(
                     }
                 },
             )
+        }
+        if (addedName == null && ready && running && endpoint != null && window != null) {
+            SecondaryButton(stringResource(R.string.ui_pair_new_window), modifier = Modifier.fillMaxWidth(), onClick = onNewWindow)
         }
     }) {
         val status = if (tailnet.status == TailnetState.Status.NEEDS_LOGIN && loginUrl == null && !openBrowser)
@@ -904,11 +926,10 @@ private fun TailnetPairingContent(
                 !remoteEnabled -> GroupFooter(stringResource(R.string.ui_add_remote_off))
                 !running && startupFailed -> GroupFooter(stringResource(R.string.ui_add_not_on), warning = true)
                 !running -> Box(Modifier.padding(top = 12.dp)) { PairingWaitingStatus(R.string.ui_add_needs_on) }
-                ready && invitation != null -> {
+                ready && endpoint != null -> {
                     Spacer(Modifier.height(16.dp))
-                    PairingCodeCard(invitation, left)
-                    if (left > 0) {
-                        GroupFooter(stringResource(R.string.ui_pair_code_instruction))
+                    PairingAddressCard(endpoint, RemoteHttpServer.TAILNET_PORT, pin, window, left, qrContent = null)
+                    if (window != null) {
                         Box(Modifier.padding(top = 12.dp)) { PairingWaitingStatus(R.string.ui_add_waiting) }
                     }
                 }
@@ -932,7 +953,7 @@ private fun PairingAdded(name: String) {
 }
 
 @Composable
-private fun PairingFormat(showCode: Boolean, onSelect: (Boolean) -> Unit, codeLabel: Int = R.string.ui_pair_show_code) {
+private fun PairingFormat(showCode: Boolean, onSelect: (Boolean) -> Unit, codeLabel: Int = R.string.ui_pair_tailcat_code) {
     Segmented(
         options = listOf(stringResource(R.string.ui_pair_show_qr), stringResource(codeLabel)),
         selected = if (showCode) 1 else 0,
@@ -948,6 +969,7 @@ private fun TailcatInviteContent(
     modifier: Modifier,
     onDone: () -> Unit,
     onCancel: () -> Unit,
+    onEnable: () -> Unit,
 ) {
     val context = LocalContext.current
     val manager = app.accountless
@@ -975,7 +997,7 @@ private fun TailcatInviteContent(
                 PrimaryActionButton(stringResource(if (manager.enabled) R.string.ui_retry else R.string.ui_setup_tailcat_enable), onClick = {
                     if (tailcat.status == TailnetState.Status.ERROR) manager.stop()
                     manager.enabled = true
-                    manager.start()
+                    onEnable()
                 })
             }
         } else {
@@ -1028,7 +1050,7 @@ private fun TailcatInviteContent(
                 }
             }
             TailcatInvitations.Phase.READY -> {
-                PairingFormat(showCode, { showCode = it }, codeLabel = R.string.ui_pair_tailcat_code)
+                PairingFormat(showCode, { showCode = it })
                 Card {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1106,77 +1128,7 @@ private fun PairingWaitingStatus(message: Int) {
 }
 
 @Composable
-private fun PairingCodeActions(invitation: Sessions.Invitation, left: Long, showCode: Boolean, onNewCode: () -> Unit) {
-    val context = LocalContext.current
-    if (left > 0 && showCode) {
-        PrimaryActionButton(stringResource(R.string.ui_copy_code), onClick = {
-            copy(context, invitation.code, R.string.ui_code_copied, sensitive = true)
-        })
-        SecondaryButton(stringResource(R.string.ui_new_code), modifier = Modifier.fillMaxWidth(), onClick = onNewCode)
-    } else {
-        PrimaryActionButton(stringResource(R.string.ui_new_code), onClick = onNewCode)
-    }
-}
-
-@Composable
 private fun PairingInviteTime(left: Long) {
     Text(if (left > 0) stringResource(R.string.ui_code_left, left / 60, left % 60) else stringResource(R.string.ui_code_expired),
         style = MaterialTheme.typography.bodySmall, color = if (left > 0) Ink.secondary else StatusWarning, modifier = Modifier.padding(top = 8.dp))
-}
-
-@Composable
-private fun PairingQrCard(invitation: Sessions.Invitation, address: String, left: Long) {
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.ui_pair_qr_instruction), style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center, color = Ink.secondary)
-            if (left > 0) {
-                val bitmap = remember(address, invitation) {
-                    generateQrBitmap("ddremote://lan?v=1&ip=$address&key=${invitation.fingerprint}&code=${invitation.code}")
-                        .asImageBitmap()
-                }
-                Image(bitmap, contentDescription = stringResource(R.string.ui_pair_show_qr),
-                    modifier = Modifier.padding(top = 12.dp).size(216.dp))
-            }
-            PairingInviteTime(left)
-        }
-    }
-}
-
-@Composable
-private fun PairingCodeCard(invitation: Sessions.Invitation, left: Long) {
-    val context = LocalContext.current
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.ui_code_label), style = MaterialTheme.typography.labelMedium, color = Ink.secondary)
-            if (left > 0) {
-                CodeDigits(invitation.code, modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().padding(top = 10.dp))
-            }
-            PairingInviteTime(left)
-            if (left > 0 && invitation.keyCode.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                SettingDivider()
-                Text(stringResource(R.string.ui_key_verify_code), style = MaterialTheme.typography.labelMedium,
-                    color = Ink.secondary, modifier = Modifier.padding(top = 14.dp))
-                Text(invitation.keyCode, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = Ink.primary, modifier = Modifier.padding(top = 4.dp).clickable {
-                        copy(context, invitation.keyCode, R.string.ui_copied, sensitive = true)
-                    })
-            }
-        }
-    }
-}
-
-/** The code as six crisp digits, evenly spaced, easy to read out and type. */
-@Composable
-private fun CodeDigits(code: String, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        code.forEach { digit ->
-            Box(Modifier.weight(1f).height(50.dp).background(Ink.fill, AppShapes.Control),
-                contentAlignment = Alignment.Center) {
-                Text(digit.toString(), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 23.sp),
-                    color = Ink.primary)
-            }
-        }
-    }
 }

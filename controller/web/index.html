@@ -14,50 +14,23 @@
     <section id="pair-panel" class="pair" hidden>
       <img class="mark" src="/logo.svg" alt="">
       <h1 class="t-large" data-i18n="pairTitle">Pair this device</h1>
-      <p class="t-small" data-i18n="pairHelp">On your Android device, open DD-Remote and tap Add a device. Confirm the verification code, then enter the 6-digit code.</p>
+      <p class="t-small" data-i18n="pairHelp">On the Android device, open DD-Remote and show the Add a device pairing page, then enter its access password.</p>
       <div id="pair-key" class="pair-key" hidden>
         <div class="pair-key-top">
           <span class="pair-key-label">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3z"/><path d="m9.5 12 1.8 1.8 3.5-3.6"/></svg>
-            <span data-i18n="pairKeyLabel">Verification code</span>
+            <span data-i18n="pairKeyLabel">Certificate fingerprint</span>
           </span>
           <span id="pair-key-value" class="pair-key-value"></span>
         </div>
-        <p class="pair-key-hint" data-i18n="pairKeyHint">Confirm this code matches your Android device before entering the pairing code.</p>
+        <p class="pair-key-hint" data-i18n="pairKeyHint">Confirm this fingerprint matches the Android device before pairing.</p>
       </div>
-      <div class="pair-row">
-        <input id="pair-code" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="7" spellcheck="false" aria-label="6-digit pairing code" data-aria="pairCodeAria" data-placeholder="pairCode">
-        <button id="pair" class="btn primary" type="button" data-i18n="pair">Pair</button>
-      </div>
+      <form id="pair-form" class="pair-row" autocomplete="off" onsubmit="return false">
+        <input id="pair-password" class="field" type="password" autocomplete="off" spellcheck="false" aria-label="Access password" data-aria="pairPassword" data-placeholder="pairPassword">
+        <button id="pair" class="btn primary" type="submit" data-i18n="pair">Pair</button>
+      </form>
       <p id="pair-error" class="pair-error" role="alert"></p>
       <button id="pair-phones" class="btn-text" type="button" hidden data-i18n="otherPhone">Switch Android device</button>
-    </section>
-
-    <section id="lock-panel" class="auth" hidden aria-labelledby="lock-name">
-      <div class="auth-card">
-        <div class="auth-device" aria-hidden="true">
-          <span id="lock-art" class="device-art lg art-cobalt"></span>
-          <span class="auth-badge"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></span>
-        </div>
-        <h1 id="lock-name" class="auth-name" data-i18n="thisPhoneTitle">This Android device</h1>
-        <p class="auth-sub" data-i18n="lockTitle">Enter the access password</p>
-        <form id="lock-form" class="auth-form" autocomplete="off" onsubmit="return false">
-          <label class="auth-field">
-            <svg class="auth-field-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="3.5"/><path d="m10.5 12.5 8-8M16 7l2.5 2.5M14 9l2 2"/></svg>
-            <input id="lock-password" type="password" autocomplete="off" spellcheck="false" aria-label="Access password" data-aria="lockField" data-placeholder="lockField">
-            <button id="lock-toggle" class="field-eye" type="button" aria-label="Show password" aria-pressed="false" data-aria="showPassword">
-              <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg>
-            </button>
-          </label>
-          <p id="lock-error" class="auth-error" role="alert"></p>
-          <button id="unlock" class="btn primary auth-btn" type="button" data-i18n="unlock">Unlock</button>
-        </form>
-        <p class="auth-foot">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3z"/><path d="m9.5 12 1.8 1.8 3.5-3.6"/></svg>
-          <span data-i18n="lockHelp">The password is set on the Android device and can only be changed there.</span>
-        </p>
-      </div>
-      <button id="lock-phones" class="btn-text auth-switch" type="button" hidden data-i18n="otherPhone">Switch Android device</button>
     </section>
 
     <section id="workspace" class="workspace" hidden>
@@ -132,9 +105,6 @@
         </div>
         <div id="nav-right" class="nav-side right">
           <div class="nav-tools" role="group">
-            <button id="nav-lock" class="tool small" type="button" hidden data-tip="lockScreen">
-              <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
-            </button>
             <button id="settings-btn" class="tool small" type="button" data-tip="settings" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.7 2.5-2 .9-2.4-.9-2 3.4 1.8 1.8v2.6L2.9 15l2 3.4 2.4-.9 2 .9.7 2.6h4l.7-2.6 2-.9 2.4.9 2-3.4-1.8-1.7v-2.6l1.8-1.8-2-3.4-2.4.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
@@ -144,15 +114,6 @@
 
 
       <div id="leak-banner" class="leak-banner" hidden data-i18n="leakWarning">Warning: an app window appeared on the Android device's physical screen.</div>
-      <div id="screen-lock" class="screen-lock" hidden role="dialog" aria-modal="true" aria-labelledby="screen-lock-title">
-        <div class="screen-lock-card">
-          <span class="screen-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></span>
-          <h2 id="screen-lock-title" class="screen-lock-title" data-i18n="lockedTitle">Locked</h2>
-          <p id="screen-lock-name" class="screen-lock-sub"></p>
-          <button id="screen-unlock" class="btn primary screen-lock-btn" type="button" data-i18n="unlock">Unlock</button>
-          <p id="screen-lock-error" class="screen-lock-error" role="alert"></p>
-        </div>
-      </div>
       <div id="desk-intro" class="desk-intro" hidden>
         <div class="desk-intro-card" role="dialog" aria-modal="true" aria-labelledby="desk-intro-title" aria-describedby="desk-intro-points">
           <button id="desk-intro-close" class="icon-btn desk-intro-x" type="button" data-tip="done"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -288,6 +249,18 @@
 
         <!-- Sub-page: Resolution & orientation (portrait: phone sizes; landscape: tablet sizes) -->
         <div id="settings-display" class="sheet-body" hidden>
+          <section class="sgroup">
+            <h3 class="g-title" data-i18n="autoOrientation">Rotate with apps</h3>
+            <div class="card">
+              <button id="auto-orientation" class="row" role="switch" aria-checked="true" type="button">
+                <span class="tile"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M9.5 18.5h5"/></svg></span>
+                <span class="text"><span class="t-body" data-i18n="autoOrientation">Rotate with apps</span></span>
+                <span class="switch" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p class="g-foot" data-i18n="autoOrientationNote"></p>
+          </section>
+
           <section class="sgroup">
             <h3 class="g-title" data-i18n="orientation">Orientation</h3>
             <div id="orient" class="seg" role="radiogroup" aria-label="Orientation" data-aria="orientation">

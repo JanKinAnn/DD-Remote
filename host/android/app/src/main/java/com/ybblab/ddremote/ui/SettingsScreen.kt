@@ -56,6 +56,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAccess: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenEasyTier: () -> Unit,
     onOpenApps: () -> Unit,
     onOpenPassword: () -> Unit,
     onOpenLanguage: () -> Unit,
@@ -67,6 +68,7 @@ fun SettingsScreen(
     val tailnet by app.tailnet.state.collectAsStateWithLifecycle()
     val accountless by app.accountless.state.collectAsStateWithLifecycle()
     val lan by app.lan.state.collectAsStateWithLifecycle()
+    val trustedEnvironment by app.trust.trustedEnvironment.collectAsStateWithLifecycle()
     // Every method that is on, so a phone reachable on the local network and across networks says both.
     val methodsOn = listOfNotNull(
         if (lan.enabled) stringResource(R.string.ui_settings_lan_label) else null,
@@ -88,6 +90,7 @@ fun SettingsScreen(
         else -> null
     }
     val currentLangTag = currentLanguageTag(context)
+    val etState by app.easytier.state.collectAsStateWithLifecycle()
 
     SubScreen(stringResource(R.string.ui_settings), onBack = onBack) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -114,9 +117,30 @@ fun SettingsScreen(
                 SettingRow(RemoteIcons.Apps, stringResource(R.string.ui_apps_row), value = appsScope(app), onClick = onOpenApps)
                 SettingDivider()
                 SettingRow(RemoteIcons.Lock, stringResource(R.string.ui_password_title), value = passwordState(app), onClick = onOpenPassword)
+                SettingDivider()
+                ListRow(
+                    stringResource(R.string.ui_trusted_env_title),
+                    stringResource(R.string.ui_trusted_env_desc),
+                    leading = { IconTile(RemoteIcons.Shield) },
+                ) {
+                    RemoteSwitch(trustedEnvironment, onCheckedChange = { app.trust.setTrustedEnvironment(it) })
+                }
             }
+            if (trustedEnvironment) GroupFooter(stringResource(R.string.ui_trusted_env_warning), warning = true)
             GroupTitle(stringResource(R.string.ui_settings_group_general), Modifier.padding(top = 20.dp))
             Card {
+                SettingRow(RemoteIcons.Network, stringResource(R.string.ui_easytier_title),
+                    value = stringResource(
+                        when (etState.status) {
+                            "running" -> R.string.ui_easytier_status_running
+                            "starting" -> R.string.ui_easytier_status_starting
+                            "error" -> R.string.ui_easytier_status_error
+                            "unavailable" -> R.string.ui_easytier_status_unavailable
+                            else -> R.string.ui_easytier_status_stopped
+                        }
+                    ),
+                    onClick = onOpenEasyTier)
+                SettingDivider()
                 SettingRow(RemoteIcons.Languages, stringResource(R.string.ui_language_title), value = languageLabel(currentLangTag), onClick = onOpenLanguage)
                 SettingDivider()
                 SettingRow(
@@ -299,6 +323,17 @@ fun NetworkScreen(app: RemoteApp, onBack: () -> Unit) {
                         onCopy = { copy(context, address, R.string.ui_copied) },
                     )
                 }
+                if (lan.listenerReady && lan.address != null && lan.port != null) {
+                    val endpoint = "${lan.address}:${lan.port}"
+                    InfoPanelDivider()
+                    InfoSpecItem(
+                        label = stringResource(R.string.ui_pair_address_label),
+                        value = endpoint,
+                        hint = stringResource(R.string.ui_network_lan_endpoint_hint),
+                        monospace = true,
+                        onCopy = { copy(context, endpoint, R.string.ui_pair_address_copied) },
+                    )
+                }
                 InfoPanelDivider()
                 InfoSpecItem(
                     label = stringResource(R.string.ui_network_exposure_label),
@@ -412,6 +447,7 @@ fun DeviceDetailScreen(app: RemoteApp, deviceId: String, onBack: () -> Unit, onO
                     PairingRegistry.Via.CODE -> R.string.ui_via_code
                     PairingRegistry.Via.LINK -> R.string.ui_via_link
                     PairingRegistry.Via.QR -> R.string.ui_via_qr
+                    PairingRegistry.Via.IP -> R.string.ui_via_ip
                 }), first = true)
                 DetailRow(R.string.ui_paired_at, if (device.pairedAtMs > 0) shortDateTime(device.pairedAtMs) else "")
                 val last = history?.last

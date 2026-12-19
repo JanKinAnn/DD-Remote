@@ -466,9 +466,6 @@ static void page_message(WebKitUserContentManager *manager, WebKitJavascriptResu
     release_shape();
   } else if (strcmp(type, "phones") == 0) {
     show_shell();
-  } else if (strcmp(type, "unlock_request") == 0) {
-    // Linux has no one way to ask for the computer's owner; the pages offer no such lock here.
-    eval_js("window.ddUnlockResult && window.ddUnlockResult(false)");
   } else if (strcmp(type, "language") == 0) {
     char *lang = json_string(m, "lang"), *pref = json_string(m, "pref");
     apply_language(lang, pref);

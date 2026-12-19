@@ -114,6 +114,10 @@
     <string name="ui_code_left">Expires in %1$d:%2$02d · works once</string>
     <string name="ui_code_expired">Expired.</string>
     <string name="ui_new_code">New code</string>
+    <string name="ui_trusted_env_title">Skip access password in trusted environments</string>
+    <string name="ui_trusted_env_desc">When on, a new controller that already knows this phone’s full key fingerprint and pairs during an open 5-minute window needs no access password. The app never detects the network for you; turn it on only on a network you trust.</string>
+    <string name="ui_trusted_env_warning">Access-password pairing is off. Any controller that can reach this phone during an open pairing window and matches its key fingerprint can pair without the password.</string>
+    <string name="ui_network_lan_endpoint_hint">The current Wi‑Fi address and port used by controllers on the same network.</string>
     <string name="ui_copy_code">Copy pairing code</string>
     <string name="ui_code_copied">Pairing code copied</string>
     <string name="ui_add_waiting">Waiting for the controller to pair…</string>
@@ -131,6 +135,7 @@
     <string name="ui_via_code">Typing the code</string>
     <string name="ui_via_link">Pairing link</string>
     <string name="ui_via_qr">Scanning the QR code</string>
+    <string name="ui_via_ip">Entering the IP address</string>
     <string name="ui_paired_at">Paired</string>
     <string name="ui_last_connected">Last connected</string>
     <string name="ui_routes_used">Routes used</string>
@@ -269,20 +274,20 @@
     <string name="ui_password_on">Required</string>
     <string name="ui_password_pending">Setup required</string>
     <string name="ui_password_change">Change password</string>
-    <string name="ui_password_note">Every paired controller must enter this password before it can access the Android device. Verify your identity to change it. If your device has a screen lock, verify your identity when first setting it too.</string>
+    <string name="ui_password_note">The access password is checked only when a new controller pairs for the first time. After pairing, a controller connects directly with its saved device credential. Changing the password does not remove existing devices; use Revoke all devices on the devices page for that.</string>
     <string name="ui_password_rules_title">Protection against guessing</string>
-    <string name="ui_password_rule_wait">Wait after every wrong attempt</string>
-    <string name="ui_password_rule_wait_desc">The wait increases from 10 seconds to 30 seconds, 2 minutes and 10 minutes.</string>
-    <string name="ui_password_rule_remove">After 5 consecutive wrong attempts</string>
-    <string name="ui_password_rule_remove_desc">The device is removed and needs a new pairing code from this Android device.</string>
+    <string name="ui_password_rule_wait">Wait after repeated wrong attempts</string>
+    <string name="ui_password_rule_wait_desc">After 5 consecutive wrong passwords, the wait increases from 10 seconds to 30 seconds, 2 minutes and 10 minutes.</string>
+    <string name="ui_password_rule_remove">After repeated wrong passwords</string>
+    <string name="ui_password_rule_remove_desc">Pairing is temporarily refused. Already paired devices are not removed.</string>
     <string name="ui_password_rule_alert">Every wrong try</string>
-    <string name="ui_password_rule_alert_desc">DD-Remote records the failed attempt and sends a security alert.</string>
-    <string name="ui_password_forgot">If you forget the password, you can change it here using the Android device’s screen lock or biometrics.</string>
+    <string name="ui_password_rule_alert_desc">DD-Remote records the failed pairing attempt and sends a security alert.</string>
+    <string name="ui_password_forgot">You can set a new password here at any time. A new password applies only to future pairings.</string>
     <string name="ui_password_new_title">Set an access password</string>
     <string name="ui_password_change_title">New access password</string>
     <string name="ui_password_field">Password</string>
     <string name="ui_password_again">Enter it again</string>
-    <string name="ui_password_hint">At least 6 characters (digits, letters or symbols). Avoid simple patterns and keep it different from your screen lock.</string>
+    <string name="ui_password_hint">At least 6 characters (digits, letters or symbols). Avoid simple patterns.</string>
     <string name="ui_password_length">Use 6–64 characters.</string>
     <string name="ui_password_simple">This password is too easy to guess. Try another.</string>
     <string name="ui_password_mismatch">The two entries are not the same.</string>
@@ -345,7 +350,7 @@
     <string name="ui_privacy_s4_title">What stays on this Android device</string>
     <string name="ui_privacy_s4">Paired devices, the connection log and the Wireless debugging key are stored locally. The access password verifier stays in Android credential-encrypted storage and is protected by an Android Keystore key. DD-Remote does not store the password itself or back up this data.</string>
     <string name="ui_privacy_s5_title">Permissions it uses</string>
-    <string name="ui_privacy_s5">Network: so your devices can reach the Android device. Notifications: required while remote is on, for remote\'s state, security alerts and each use of the camera, microphone or location on the virtual screen; turning them off stops remote. App activity: to notice those uses, never to read what an app records. Biometrics: to confirm it is you before the access password changes. Start at boot: with root, remote comes back after a restart. The shell identity is used only to create the separate screen, encode it and pass input. Install apps: lets Android ask you to install a downloaded update.</string>
+    <string name="ui_privacy_s5">Network: so your devices can reach the Android device. Notifications: required while remote is on, for remote\'s state, security alerts and each use of the camera, microphone or location on the virtual screen; turning them off stops remote. App activity: to notice those uses, never to read what an app records. Start at boot: with root, remote comes back after a restart. The shell identity is used only to create the separate screen, encode it and pass input. Install apps: lets Android ask you to install a downloaded update.</string>
 
     <!-- Security, master switch, key verification & extended timeline -->
     <string name="ui_stop_remote">Stop remote</string>
@@ -473,8 +478,13 @@
     <string name="ui_pair_lan_desc">Use when both devices are on the same Wi‑Fi.</string>
     <string name="ui_pair_show_qr">QR code</string>
     <string name="ui_pair_show_code">Pairing code</string>
-    <string name="ui_pair_qr_instruction">Select the same connection method on the controller, then tap Scan QR code.</string>
-    <string name="ui_pair_code_instruction">Enter the 6-digit pairing code on the controller. When prompted, check that both devices show the same verification code.</string>
+    <string name="ui_pair_qr_instruction">On the controller, scan this code or enter the IP address and port shown above, then compare the full key fingerprint.</string>
+    <string name="ui_pair_address_label">Address and port</string>
+    <string name="ui_pair_pin_label">Full key fingerprint (compare on controller)</string>
+    <string name="ui_pair_address_copied">Address copied</string>
+    <string name="ui_pair_copy_address">Copy address</string>
+    <string name="ui_pair_new_window">New 5-minute window</string>
+    <string name="ui_pair_code_instruction">On the controller, enter the IP address and port shown above and the access password. Compare the full key fingerprint before pairing.</string>
     <string name="ui_lan_pair_hint">Turn on local network access for nearby pairing.</string>
     <string name="ui_lan_pair_network">Local access is unavailable. Connect this Android device to Wi‑Fi and try again.</string>
     <string name="ui_lan_pair_enable">Turn on local network access</string>
@@ -513,10 +523,10 @@
     <string name="ui_setup_tailcat_relay">If a direct connection is unavailable, the encrypted session stays on the relay, which may limit video quality.</string>
     <string name="ui_settings_tailcat_label">No sign-in</string>
     <string name="ui_settings_tailcat_note">Use a one-time Tailcat invitation in Add device to pair across networks without an account.</string>
-    <string name="ui_setup_password_desc">Paired devices use this password to unlock.</string>
+    <string name="ui_setup_password_desc">Checked when a new controller pairs for the first time.</string>
     <string name="ui_setup_password_save">Save and continue</string>
-    <string name="ui_setup_password_owner">Verify your identity to save.</string>
-    <string name="ui_setup_password_protection">After 5 incorrect attempts, the device must pair again.</string>
+    <string name="ui_setup_password_owner"></string>
+    <string name="ui_setup_password_protection">Wrong passwords are rate-limited; existing paired devices are not removed.</string>
     <string name="ui_setup_notification_preview">DD-Remote is running</string>
     <string name="ui_setup_optional">Optional settings</string>
     <string name="ui_setup_apps_desc">Choose the apps you can open remotely.</string>
@@ -527,4 +537,30 @@
     <string name="ui_setup_tailcat_short">Pair and connect across networks with Tailcat.</string>
     <string name="ui_setup_password_min">Use 6–64 characters.</string>
     <string name="ui_setup_password_guard">Failed attempts</string>
+
+    <string name="ui_easytier_title">EasyTier network</string>
+    <string name="ui_easytier_desc">Reach this device through an EasyTier network after LAN direct fails</string>
+    <string name="ui_easytier_enable">Enable EasyTier</string>
+    <string name="ui_easytier_hint">No TUN is created. Multi-threading is automatic; KCP proxy, QUIC proxy and private mode are on. Each connection tries the local network first and falls back to EasyTier; only one side needs EasyTier to reach the other through a node or server. The network name and secret must match the controller.</string>
+    <string name="ui_easytier_name">Network name</string>
+    <string name="ui_easytier_secret">Network secret</string>
+    <string name="ui_easytier_secret_keep">Network secret (leave blank to keep saved)</string>
+    <string name="ui_easytier_peers">Nodes / servers (one per line, default port 11010)</string>
+    <string name="ui_easytier_save">Save &amp; apply</string>
+    <string name="ui_easytier_saved">Saved</string>
+    <string name="ui_easytier_status_title">Status</string>
+    <string name="ui_easytier_status_hint">The current Wi-Fi address is published as a /32 subnet route while EasyTier runs.</string>
+    <string name="ui_easytier_status_stopped">Stopped</string>
+    <string name="ui_easytier_status_starting">Starting</string>
+    <string name="ui_easytier_status_running">Running</string>
+    <string name="ui_easytier_status_error">Failed</string>
+    <string name="ui_easytier_status_unavailable">EasyTier component unavailable</string>
+    <string name="ui_easytier_linked">Published local subnet</string>
+    <string name="ui_easytier_error_name">Enter a network name (up to 64 characters).</string>
+    <string name="ui_easytier_error_secret">Enter a network secret (up to 128 characters).</string>
+    <string name="ui_easytier_error_peers">Enter 1 to 16 valid nodes or servers.</string>
+    <string name="ui_easytier_error_missing">This package does not include the EasyTier component.</string>
+    <string name="ui_easytier_error_wifi">Connect to Wi-Fi so the local address can be published.</string>
+    <string name="ui_easytier_error_exited">EasyTier stopped running. Check the network settings and save again.</string>
+    <string name="ui_easytier_error_start">Could not start EasyTier.</string>
 </resources>

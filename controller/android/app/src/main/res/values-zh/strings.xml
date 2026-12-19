@@ -5,6 +5,4 @@
     <string name="app_name">DD远程控制</string>
     <string name="start_core_failed">无法启动网络组件：%1$s</string>
     <string name="no_webview">DD远程 需要 Android System WebView。请在应用商店更新后再打开 DD远程。</string>
-    <string name="unlock_title">解锁 DD远程</string>
-    <string name="unlock_subtitle">解锁远程画面</string>
 </resources>

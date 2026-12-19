@@ -42,11 +42,18 @@ class RemoteApp : Application(), AdbPairingHost {
     lateinit var access: Access
         private set
     internal val lan by lazy { LanAccess(this) }
+    @Volatile private var bridgeServer: RemoteHttpServer? = null
+    /** Actual loopback target of the running server that tunnel helpers should forward to, if any. */
+    fun bridgeAddress(): String? = bridgeServer?.takeIf { it.isRunning() }?.bridgeAddress()
+    internal fun onServerStarted(server: RemoteHttpServer) { bridgeServer = server }
+    internal fun onServerClosed(server: RemoteHttpServer) { if (bridgeServer === server) bridgeServer = null }
     lateinit var rtc: RtcTransport
         private set
     lateinit var tailnet: TailnetManager
         private set
     lateinit var accountless: TailnetManager
+        private set
+    lateinit var easytier: EasyTierManager
         private set
     lateinit var networkAdb: NetworkAdb
         private set
@@ -81,7 +88,7 @@ class RemoteApp : Application(), AdbPairingHost {
         super.onCreate()
         access = Access(this)
         rtc = RtcTransport(this)
-        tailnet = TailnetManager(this, bridgeSecret)
+        tailnet = TailnetManager(this, bridgeSecret, bridgeAddress = { bridgeAddress() })
         val vaultDir = File(noBackupFilesDir, "vault")
         connectionLog = ConnectionLog(
             File(filesDir, "connection-log.sealed"),
@@ -94,9 +101,9 @@ class RemoteApp : Application(), AdbPairingHost {
             }
         }
         trust = TrustStore(this, connectionLog, KeystoreVault(vaultDir, "trusted-controllers"))
-        accountless = TailnetManager(this, bridgeSecret) {
+        accountless = TailnetManager(this, bridgeSecret, {
             trust.listDevices().map { it.accountlessKey }.filter { it.isNotEmpty() }.distinct()
-        }
+        }, bridgeAddress = { bridgeAddress() })
         trust.addRevocationListener { accountless.syncAllowedControllers() }
         // The application context uses Android's default credential-encrypted storage.
         val lockPrefs = getSharedPreferences("access_lock", MODE_PRIVATE)
@@ -105,8 +112,8 @@ class RemoteApp : Application(), AdbPairingHost {
             write = { check(lockPrefs.edit().putString("state", it).commit()) },
             seal = HardwareSeal("dd-remote-access-password"),
             elapsed = android.os.SystemClock::elapsedRealtime,
+            onChanged = { trust.invalidatePairingPolicy() },
         )
-        trust.addRevocationListener { lock.forget(it) }
         appPolicy = AppPolicyStore(this)
         bridge = EngineBridge(this).apply { register() }
         sensitiveUse = SensitiveUseMonitor(this, connectionLog)
@@ -118,8 +125,12 @@ class RemoteApp : Application(), AdbPairingHost {
         watchWifiForWirelessAdb()
         accessController = com.ybblab.ddremote.access.AccessController(access, pairingManager, networkAdb, scope)
         sessions = Sessions(this)
+        easytier = EasyTierManager(this)
         tailnet.onPeerRejected = ::recordRejectedPeer
-        if (lock.isSet.value && sessions.enabled.value && tailnet.enabled) tailnet.start()
+        scope.launch {
+            lan.state.map { it.address }.distinctUntilChanged().collect { easytier.updateNetwork(it) }
+        }
+        // Tunnel helpers start only after RemoteService's server has bound its actual bridge port.
         keepRemoteOn()
     }
 

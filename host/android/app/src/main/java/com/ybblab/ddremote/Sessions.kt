@@ -3,7 +3,6 @@
 
 package com.ybblab.ddremote
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -61,7 +60,7 @@ class Sessions(private val app: RemoteApp) {
         _problem.value = null
         if (on) {
             if (newlyEnabled) requestBatteryExemption()
-            if (app.lock.isSet.value && app.tailnet.enabled) app.tailnet.start()
+            // Tunnel helpers start from RemoteService after its server binds the actual bridge port.
             nextTryAt = 0L
             failures = 0
             keepOn()
@@ -182,7 +181,6 @@ class Sessions(private val app: RemoteApp) {
 
     private suspend fun tryStart(): StartProblem? {
         try {
-            if (app.tailnet.enabled) app.tailnet.start()
             val problem = withContext(Dispatchers.IO) {
                 if (!launchEngine()) return@withContext StartProblem.NEEDS_ACCESS
                 repeat(40) {
@@ -242,22 +240,6 @@ class Sessions(private val app: RemoteApp) {
             }
             else -> app.networkAdb.use(onShell = { client -> client.shell(command) }) is NetworkAdb.Result.Ready
         }
-    }
-
-    /** A single-use pairing code for a DD-Remote client, paired with this phone's short public-key check code. */
-    data class Invitation(val code: String, val keyCode: String, val expiresAtMs: Long, val fingerprint: String)
-
-    suspend fun invite(): Invitation? {
-        val pin = withContext(Dispatchers.IO) {
-            runCatching { TlsIdentity.publicKeySha256(app) }.getOrDefault("")
-        }
-        if (app.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true) {
-            app.trust.cancelPairingCode()
-            return null
-        }
-        val code = app.trust.createPairingCode()
-        val keyCode = if (pin.isEmpty()) "" else TlsIdentity.shortKeyCode(pin)
-        return Invitation(code, keyCode, System.currentTimeMillis() + PairingRegistry.CODE_LIFETIME_MS, pin)
     }
 
     /** Formatted SHA-256 of this phone's TLS public key (SPKI), matching what desktop controllers pin. */

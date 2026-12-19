@@ -4,6 +4,7 @@
 package com.ybblab.ddremote.engine;
 
 import com.ybblab.ddremote.RemoteInputMethod;
+import com.ybblab.ddremote.VirtualHomeActivity;
 
 import android.app.ActivityManager;
 import android.content.ComponentName;
@@ -985,8 +986,40 @@ final class VirtualDisplayController {
         b.putString("topComponent", snap.topComponent);
         b.putString("defaultTopComponent", snap.defaultTopComponent);
         b.putBoolean("leakedToDefaultDisplay", leaked);
+        b.putString("orientationHint", orientationHint(snap.topComponent));
         b.putLong("frameAtMs", latestFrameAtMs);
         return b;
+    }
+
+    /**
+     * A reliable orientation hint from the foreground activity's declared screenOrientation. Dynamic
+     * setRequestedOrientation changes are deliberately reported as unknown rather than guessed.
+     */
+    private String orientationHint(String component) {
+        if (component == null) return "unknown";
+        try {
+            ComponentName name = ComponentName.unflattenFromString(component);
+            if (name == null) return "unknown";
+            if (name.getPackageName().equals(context.getPackageName())
+                    && name.getClassName().equals(VirtualHomeActivity.class.getName())) return "home";
+            android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(name, 0);
+            switch (info.screenOrientation) {
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE:
+                    return "landscape";
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT:
+                case android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT:
+                    return "portrait";
+                default:
+                    return "unknown";
+            }
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
     }
 
     private static String packageOf(String component) {

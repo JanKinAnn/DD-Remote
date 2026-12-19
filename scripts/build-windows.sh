@@ -29,11 +29,13 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 "$dotnet" publish "$root/controlle
   -p:IncludeSourceRevisionInInformationalVersion=false -o "$publish"
 cp "$publish/DD-Remote.exe" "$out/"
 
+"$root/scripts/fetch-easytier.sh" windows-x86_64 "$out"
 "$root/scripts/sign-windows.sh" "$out/DD-Remote.exe"
 "$root/scripts/sign-windows.sh" "$out/ddremote-core.exe"
+"$root/scripts/sign-windows.sh" "$out/easytier-core.exe"
 
 # Licences for what the app ships: ours, the core's Go modules, the .NET runtime and the WebView2 SDK.
-cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$out/licenses/"
+cp "$root/LICENSE" "$root/NOTICE" "$root/controller/core/THIRD_PARTY_LICENSES.txt" "$root/LICENSES/EasyTier-LICENSE.txt" "$root/LICENSES/EasyTier-NOTICE.txt" "$out/licenses/"
 nuget=${NUGET_PACKAGES:-$HOME/.nuget/packages}
 first() { for f in "$@"; do [ -f "$f" ] && { printf '%s\n' "$f"; return; }; done; echo "missing licence: $1" >&2; exit 1; }
 cp "$(first "$nuget"/microsoft.netcore.app.runtime.win-$arch/*/LICENSE.TXT)" "$out/licenses/dotnet-runtime-LICENSE.txt"

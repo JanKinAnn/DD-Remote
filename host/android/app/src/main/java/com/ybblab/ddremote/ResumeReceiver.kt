@@ -34,7 +34,7 @@ class ResumeReceiver : BroadcastReceiver() {
         }
         if (!resume || !app.setupDone || !app.lock.isSet.value || !app.sessions.enabled.value) return
         if (!NotificationGate.ready(app) || RemoteService.state == RemoteService.State.RUNNING) return
-        if (app.tailnet.enabled) app.tailnet.start()
+        // Tailnet starts from RemoteService once its server has bound the actual bridge port.
         try {
             ContextCompat.startForegroundService(app, Intent(app, RemoteService::class.java).setAction(RemoteService.ACTION_START))
         } catch (_: android.app.ForegroundServiceStartNotAllowedException) {

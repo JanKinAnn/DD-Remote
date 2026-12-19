@@ -33,7 +33,6 @@ private struct Strings {
     let cancel: String
     let missingCore: String
     let startCoreFailed: String
-    let unlockReason: String
     let scanCode: String
     let scanGuide: String
 
@@ -52,7 +51,6 @@ private struct Strings {
                 windowMenu: "窗口", minimize: "最小化", zoom: "缩放",
                 pin: "窗口置顶", unpin: "取消置顶", pinTip: "窗口置顶 (⇧⌘P)", unpinTip: "取消置顶 (⇧⌘P)",
                 ok: "确定", cancel: "取消", missingCore: "本应用缺少网络组件。", startCoreFailed: "无法启动网络组件。",
-                unlockReason: "解锁 DD远程 的远程画面",
                 scanCode: "扫描二维码", scanGuide: "将 Android 设备上的配对二维码对准摄像头。"
             )
         default:
@@ -62,7 +60,6 @@ private struct Strings {
                 windowMenu: "Window", minimize: "Minimize", zoom: "Zoom",
                 pin: "Keep window on top", unpin: "Unpin window", pinTip: "Keep window on top (⇧⌘P)", unpinTip: "Unpin window (⇧⌘P)",
                 ok: "OK", cancel: "Cancel", missingCore: "The network component is missing from this app.", startCoreFailed: "Could not start the network component.",
-                unlockReason: "unlock the DD-Remote screen",
                 scanCode: "Scan QR code", scanGuide: "Point the camera at the pairing QR code on Android."
             )
         }
@@ -1010,21 +1007,6 @@ final class Controller: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
         nil
     }
 
-    /// The page's lock asks for this Mac's owner: Touch ID, or the login password when there is none.
-    private func unlockWithOwner() {
-        let context = LAContext()
-        var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            web.evaluateJavaScript("window.ddUnlockResult && window.ddUnlockResult(false)", completionHandler: nil)
-            return
-        }
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: strings.unlockReason) { [weak self] ok, _ in
-            DispatchQueue.main.async {
-                self?.web.evaluateJavaScript("window.ddUnlockResult && window.ddUnlockResult(\(ok ? "true" : "false"))", completionHandler: nil)
-            }
-        }
-    }
-
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         // Strictly allow native bridge messages only from the main desktop shell frame on the exact loopback port.
         guard isShellFrame(message.frameInfo),
@@ -1047,8 +1029,6 @@ final class Controller: NSObject, NSApplicationDelegate, WKNavigationDelegate, W
             updateWindowTitle()
         case "phones":
             showShell()
-        case "unlock_request":
-            unlockWithOwner()
         case "language":
             if let lang = body["lang"] as? String { applyLanguage(lang, pref: body["pref"] as? String) }
         case "open":

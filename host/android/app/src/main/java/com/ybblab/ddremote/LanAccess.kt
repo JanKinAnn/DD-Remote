@@ -23,7 +23,13 @@ import java.util.UUID
 
 /** The owner's permission belongs to one Wi-Fi network and is kept only for the current process. */
 internal class LanAccess(private val context: Context) {
-    data class State(val enabled: Boolean = false, val address: String? = null)
+    data class State(
+        val enabled: Boolean = false,
+        val address: String? = null,
+        val port: Int? = null,
+        val listenerReady: Boolean = false,
+        val generation: Long = 0L,
+    )
 
     internal data class Fingerprint(
         val subnet: String,
@@ -56,6 +62,7 @@ internal class LanAccess(private val context: Context) {
     private var server: RemoteHttpServer? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var binding: Pair<Inet4Address, IpPrefix>? = null
+    private var listenerGeneration = 0L
     private val expirePending = Runnable { setEnabled(false) }
 
     init {
@@ -94,7 +101,7 @@ internal class LanAccess(private val context: Context) {
                 if (approvedNetwork != null) {
                     // Brief Wi-Fi sleep or AP roaming on a locked phone replaces the Network handle;
                     // keep permission for a short grace window so the same Wi-Fi reattaches automatically.
-                    _state.value = State(enabled = true, address = null)
+                    _state.value = State(enabled = true, address = null, port = null, listenerReady = false, generation = listenerGeneration)
                     handler.removeCallbacks(expirePending)
                     handler.postDelayed(expirePending, WIFI_REATTACH_GRACE_MS)
                 } else {
@@ -161,15 +168,30 @@ internal class LanAccess(private val context: Context) {
 
     private fun update(properties: LinkProperties?, force: Boolean = false) {
         val next = address(properties)
-        if (!force && binding != null && binding == next) return
+        if (!force && binding != null && binding == next && (server?.lanPort ?: 0) > 0) return
         closeEndpoint()
         val network = chosen
         val current = server
         if (network != null && current != null && next != null &&
             current.openLan(next.first, next.second)) {
             binding = next
+            val boundPort = current.lanPort
+            val boundGeneration = ++listenerGeneration
+            val generationForNsd = boundGeneration
             val listener = object : NsdManager.RegistrationListener {
-                override fun onServiceRegistered(service: NsdServiceInfo) {}
+                override fun onServiceRegistered(service: NsdServiceInfo) {
+                    if (generationForNsd != listenerGeneration) return
+                    val active = binding
+                    if (active != null && server?.lanPort == boundPort) {
+                        _state.value = State(
+                            enabled = true,
+                            address = active.first.hostAddress,
+                            port = boundPort,
+                            listenerReady = true,
+                            generation = boundGeneration,
+                        )
+                    }
+                }
                 override fun onRegistrationFailed(service: NsdServiceInfo, errorCode: Int) {}
                 override fun onServiceUnregistered(service: NsdServiceInfo) {}
                 override fun onUnregistrationFailed(service: NsdServiceInfo, errorCode: Int) {}
@@ -181,7 +203,7 @@ internal class LanAccess(private val context: Context) {
                 serviceName = "DD-Remote " + UUID.randomUUID().toString().take(6)
                 serviceType = "_ddremote._tcp."
                 if (scoped) setNetwork(network)
-                port = RemoteHttpServer.PORT
+                port = boundPort
             }
             val registered = runCatching {
                 if (scoped) nsd.registerService(service, NsdManager.PROTOCOL_DNS_SD, context.mainExecutor, listener)
@@ -190,11 +212,26 @@ internal class LanAccess(private val context: Context) {
             if (registered) {
                 registration = listener
             }
+            _state.value = State(
+                enabled = true,
+                address = binding?.first?.hostAddress,
+                port = boundPort,
+                listenerReady = true,
+                generation = boundGeneration,
+            )
+        } else {
+            _state.value = State(
+                enabled = network != null || approvedNetwork != null,
+                address = binding?.first?.hostAddress,
+                port = binding?.let { current?.lanPort },
+                listenerReady = binding != null,
+                generation = listenerGeneration,
+            )
         }
-        _state.value = State(enabled = network != null || approvedNetwork != null, address = binding?.first?.hostAddress)
     }
 
     private fun closeEndpoint() {
+        listenerGeneration++
         server?.closeLan()
         registration?.let { runCatching { nsd.unregisterService(it) } }
         registration = null

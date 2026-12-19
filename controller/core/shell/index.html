@@ -97,7 +97,7 @@
 
       <div id="pair-method-tabs" class="seg pair-seg" role="radiogroup" aria-label="Pairing method" data-t-aria="pairMethodTabs" hidden>
         <button id="pair-scan" type="button" role="radio" aria-checked="true" aria-controls="pair-scan-page" data-t="lanScan">Scan QR code</button>
-        <button id="pair-enter-code" type="button" role="radio" aria-checked="false" aria-controls="pair-code-page" data-t="pairCodeEntry">Enter pairing code</button>
+        <button id="pair-enter-code" type="button" role="radio" aria-checked="false" aria-controls="pair-code-page" data-t="pairCodeEntry">Enter IP address</button>
       </div>
 
       <div id="pair-scan-page" class="pair-page pair-flow" hidden>
@@ -131,23 +131,11 @@
       </div>
 
       <div id="pair-code-page" class="pair-page" hidden>
-        <section id="pair-device-row" class="pair-section" hidden>
-          <h3 class="g-title" data-t="pairPhone">Choose Android device</h3>
-          <div id="pair-device-list" class="card choices" role="radiogroup" aria-label="Choose Android device" data-t-aria="pairPhone"></div>
-        </section>
-
         <form id="pair-code-form" class="card pair-card">
-          <div id="pair-target-bar" class="pair-target-bar" hidden>
-            <span class="status-pill ok"><span class="live-dot"></span><span id="pair-target-name"></span></span>
-          </div>
-          <p id="pair-code-intro" class="pair-card-hint" data-t="pairCodeHint">Enter the 6 digits shown on Android.</p>
-          <input id="pair-code" class="pair-input pair-code-input" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required aria-label="6-digit pairing code" data-t-aria="pairCode" data-t-placeholder="pairCode" placeholder="6-digit pairing code">
-          <button id="pair-code-submit" class="btn primary" type="submit" data-t="pairSubmit" disabled>Pair</button>
-          <div id="pair-discovery-box" class="pair-discovery-box" hidden>
-            <span id="pair-discovery-spinner" class="spinner pair-mini-spinner" aria-hidden="true" hidden></span>
-            <p id="pair-discovery-status" class="method-message" role="status"></p>
-            <button id="pair-rediscover" class="btn-text pair-inline-btn" type="button" data-t="pairRetrySearch" hidden>Search again</button>
-          </div>
+          <p id="pair-code-intro" class="pair-card-hint" data-t="pairManualHint">Enter the IP address and port shown on the Android device.</p>
+          <input id="pair-ip" class="pair-input" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48" required aria-label="Device IP address" data-t-aria="pairIpLabel" data-t-placeholder="pairIpPlaceholder" placeholder="192.168.1.23">
+          <input id="pair-port" class="pair-input" inputmode="numeric" autocomplete="off" maxlength="5" aria-label="Port" data-t-aria="pairPortLabel" data-t-placeholder="pairPortPlaceholder" placeholder="47820">
+          <button id="pair-code-submit" class="btn primary" type="submit" data-t="pairContinue" disabled>Continue</button>
           <p id="pair-code-status" class="method-message" role="status"></p>
         </form>
 
@@ -200,20 +188,34 @@
       <div id="pair-verify-page" class="pair-page" hidden>
         <div class="card pair-hero">
           <span class="tile ok lg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3z"/><path d="m9.5 12 1.8 1.8 3.5-3.6"/></svg></span>
-          <h3 class="t-large" data-t="pairVerifyTitle">Verify device</h3>
-          <p class="t-small muted" data-t="pairVerifyHelp">Check that this verification code matches the one shown on Android.</p>
+          <h3 class="t-large" data-t="pairVerifyTitle">Verify device fingerprint</h3>
+          <p class="t-small muted" data-t="pairVerifyHelp">Confirm that this certificate fingerprint matches the one shown on the Android device.</p>
           <div class="info-panel pair-code-panel">
             <div class="info-item">
-              <span class="info-label" data-t="pairVerifyLabel">Verification code</span>
+              <span class="info-label" data-t="pairVerifyAddress">Device address</span>
+              <span id="pair-verify-address" class="info-value mono"></span>
+            </div>
+            <div class="info-item">
+              <span class="info-label" data-t="pairVerifyLabel">TLS certificate fingerprint (SHA-256)</span>
               <span id="pair-verification-code" class="pair-verification-code"></span>
             </div>
           </div>
           <p id="pair-verify-status" class="method-message" role="status"></p>
         </div>
         <div class="pair-actions">
-          <button id="pair-verify-confirm" class="btn primary" type="button" data-t="pairCodesMatch">Codes match, pair</button>
-          <button id="pair-verify-back" class="btn secondary" type="button" data-t="pairCodesDiffer">Go back</button>
+          <button id="pair-verify-confirm" class="btn primary" type="button" data-t="pairFingerprintMatch">Fingerprints match, continue</button>
+          <button id="pair-verify-back" class="btn secondary" type="button" data-t="pairBack">Back</button>
         </div>
+      </div>
+
+      <div id="pair-password-page" class="pair-page" hidden>
+        <form id="pair-password-form" class="card pair-card">
+          <p class="pair-card-hint" data-t="pairPasswordHelp">Enter the access password set on the Android device for this one-time pairing.</p>
+          <p id="pair-password-target" class="t-small muted"></p>
+          <input id="pair-password-input" class="pair-input" type="password" autocomplete="current-password" maxlength="256" required aria-label="Android device access password" data-t-aria="pairPasswordLabel" data-t-placeholder="pairPasswordLabel" placeholder="Access password">
+          <button id="pair-password-submit" class="btn primary" type="submit" data-t="pairSubmit" disabled>Pair</button>
+          <p id="pair-password-status" class="method-message" role="status"></p>
+        </form>
       </div>
     </section>
   </main>
@@ -249,7 +251,7 @@
 
       <div class="pin-actions">
         <button id="pin-cancel" class="btn primary" type="button" data-t="pinKeepBlocked">Keep blocked and go back</button>
-        <button id="pin-trust" class="btn danger-soft" type="button" data-t="pinTrustNew">I verified it — trust new key and connect</button>
+        <button id="pin-trust" class="btn danger-soft" type="button" data-t="pinRepair">Repair pairing</button>
       </div>
     </div>
   </aside>
@@ -312,6 +314,11 @@
             <span id="pref-language-val" class="value"></span>
             <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
           </button>
+          <button id="open-easytier" class="row" type="button">
+            <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
+            <span class="text"><span class="t-body" data-t="easytierTitle">EasyTier network</span></span>
+            <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
           <button id="open-about" class="row" type="button">
             <span class="tile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.5h.01"/></svg></span>
             <span class="text"><span class="t-body" data-t="aboutTitle">About</span></span>
@@ -332,6 +339,36 @@
         </div>
         <p class="g-foot" data-t="langFoot">Syncs across the menu bar, device list, and remote screen controls.</p>
       </section>
+    </div>
+
+    <div id="prefs-easytier" class="prefs-body" hidden>
+      <form id="easytier-form" class="pgroup" autocomplete="off" onsubmit="return false">
+        <div class="card">
+          <button id="easytier-enabled" class="row" role="switch" aria-checked="false" type="button">
+            <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
+            <span class="text"><span class="t-body" data-t="easytierEnable">Enable EasyTier</span></span>
+            <span class="switch" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="g-foot" data-t="easytierHint"></p>
+        <label class="pgroup">
+          <h3 class="g-title" data-t="easytierName">Network name</h3>
+          <input id="easytier-name" class="field" maxlength="64" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="pgroup">
+          <h3 class="g-title" data-t="easytierSecret">Network secret</h3>
+          <input id="easytier-secret" class="field" type="password" maxlength="128" autocomplete="new-password" spellcheck="false">
+        </label>
+        <label class="pgroup">
+          <h3 class="g-title" data-t="easytierPeers">Nodes / servers</h3>
+          <textarea id="easytier-peers" class="field" rows="4" maxlength="2048" autocomplete="off" spellcheck="false"></textarea>
+        </label>
+        <div class="update-actions">
+          <button class="btn primary" type="submit" data-t="easytierSave">Save &amp; apply</button>
+        </div>
+        <p id="easytier-status" class="t-small" role="status"></p>
+        <p id="easytier-saved" class="t-small muted" role="status"></p>
+      </form>
     </div>
 
     <div id="prefs-about" class="prefs-body" hidden>

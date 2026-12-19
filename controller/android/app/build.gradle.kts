@@ -16,11 +16,13 @@ android {
         minSdk = 26
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35
-        versionCode = 8
+        versionCode = 9
         // One version for every platform, kept in the repository's VERSION file.
         versionName = File(repo, "VERSION").readText().trim()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    // libeasytier.so is a standalone executable started from the installer-owned native library directory.
+    packaging { jniLibs.useLegacyPackaging = true }
     // Release builds are signed with the key named in the environment, as the host's are.
     signingConfigs {
         create("release") {
@@ -47,12 +49,21 @@ android {
 val licenseAssets = layout.buildDirectory.dir("generated/licenseAssets")
 val copyLicenseAssets = tasks.register<Copy>("copyLicenseAssets") {
     from(File(repo, "LICENSE"), File(repo, "NOTICE"), File(repo, "controller/core/mobile/THIRD_PARTY_LICENSES.txt"))
+    from(File(repo, "LICENSES")) { exclude("NSIS-Zlib.txt") }
     into(licenseAssets.map { it.dir("licenses") })
 }
 android.sourceSets.getByName("main").assets.srcDir(licenseAssets)
 android.sourceSets.getByName("main").java.srcDir(File(repo, "host/android/shared-updates/src/main/java"))
 android.sourceSets.getByName("main").res.srcDir(File(repo, "host/android/shared-updates/src/main/res"))
-tasks.named("preBuild") { dependsOn(copyLicenseAssets) }
+val checkEasyTierLibs = tasks.register("checkEasyTierLibs") {
+    doLast {
+        for (abi in listOf("arm64-v8a", "x86_64")) {
+            val lib = File(repo, "controller/android/app/src/main/jniLibs/$abi/libeasytier.so")
+            if (!lib.isFile || lib.length() == 0L) throw GradleException("Missing EasyTier library: ${lib.path}; run scripts/build-easytier-android.sh")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(copyLicenseAssets, checkEasyTierLibs) }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
@@ -62,5 +73,4 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.webkit)
-    implementation(libs.androidx.biometric)
 }

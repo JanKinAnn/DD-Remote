@@ -301,9 +301,6 @@ sealed class MainForm : Form
             case "phones":
                 ShowShell();
                 break;
-            case "unlock_request":
-                UnlockWithOwner();
-                break;
             case "language":
                 ApplyLanguage(Str(m, "lang"), m.ContainsKey("pref") ? Str(m, "pref") : null);
                 break;
@@ -582,24 +579,6 @@ sealed class MainForm : Form
             if (restoreState == FormWindowState.Normal && screenAspect is double aspect)
                 ResizeToScreen(aspect, ClientSize.Width / aspect);
         }
-    }
-
-    // ---- the page's lock asks for this computer's owner: Windows Hello (face, fingerprint or PIN)
-
-    async void UnlockWithOwner()
-    {
-        var ok = false;
-        try
-        {
-            if (await UserConsentVerifier.CheckAvailabilityAsync() == UserConsentVerifierAvailability.Available)
-            {
-                var result = await UserConsentVerifierInterop.RequestVerificationForWindowAsync(Handle, strings.UnlockReason);
-                ok = result == UserConsentVerificationResult.Verified;
-            }
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or PlatformNotSupportedException or InvalidOperationException) { }
-        if (quitting || IsDisposed || web.CoreWebView2 == null || !IsShell(web.CoreWebView2.Source)) return;
-        Eval($"window.ddUnlockResult && window.ddUnlockResult({(ok ? "true" : "false")})");
     }
 
     // ---- appearance: one light look on every platform, the design/ui.css canvas behind the pages

@@ -13,10 +13,10 @@ import java.net.Inet4Address
 
 /** Browse through Android's network service discovery, including on Wi-Fi with multicast filtering. */
 @Suppress("DEPRECATION") // resolveService supports Android 8 and is serialized below.
-internal class LanDiscovery(context: Context, private val report: (String) -> Unit) {
+internal class LanDiscovery(context: Context, private val report: (String, Int) -> Unit) {
     private val manager = context.getSystemService(NsdManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val devices = mutableMapOf<String, String>()
+    private val devices = mutableMapOf<String, Pair<String, Int>>()
     private val found = mutableMapOf<String, NsdServiceInfo>()
     private val waiting = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
@@ -45,7 +45,7 @@ internal class LanDiscovery(context: Context, private val report: (String) -> Un
     }
 
     fun browse() {
-        devices.values.toSet().forEach(report)
+        devices.values.forEach { (ip, port) -> report(ip, port) }
         if (running) return
         running = runCatching {
             manager.discoverServices("_ddremote._tcp.", NsdManager.PROTOCOL_DNS_SD, listener)
@@ -78,12 +78,13 @@ internal class LanDiscovery(context: Context, private val report: (String) -> Un
     private fun complete(service: NsdServiceInfo, info: NsdServiceInfo?) {
         resolving = false
         if (running && found[service.serviceName] === service) {
-            if (info?.port == 47820) {
+            val port = info?.port?.takeIf { it in 1..65535 }
+            if (info != null && port != null) {
                 val addresses = if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(info.host)
                 val ip = addresses.filterIsInstance<Inet4Address>().firstOrNull { it.isSiteLocalAddress }?.hostAddress
                 if (ip != null) {
-                    devices[service.serviceName] = ip
-                    report(ip)
+                    devices[service.serviceName] = ip to port
+                    report(ip, port)
                 }
             }
             if (service.serviceName !in devices) found.remove(service.serviceName)

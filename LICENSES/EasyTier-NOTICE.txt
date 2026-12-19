@@ -1,0 +1,15 @@
+DD-Remote bundles EasyTier (https://github.com/EasyTier/EasyTier), version 2.6.4, commit 8428a89d2dabc94c97d370ec607c6ca142473626.
+
+EasyTier is licensed under the GNU Lesser General Public License, version 3 (LGPL-3.0). The full license text is in
+LICENSES/EasyTier-LICENSE.txt.
+
+The desktop packages include the unmodified official EasyTier release binary `easytier-core` from the upstream
+v2.6.4 archives. The Android package contains `libeasytier.so` built from the unmodified upstream source at the
+commit above with scripts/build-easytier-android.sh (Android NDK 28, Rust 1.95, release profile, default crate
+features, stripped). DD-Remote starts EasyTier as a separate process with `--no-tun` (no system VPN/TUN interface);
+the process communicates over localhost SOCKS5 for controller fallback, or publishes the host's Wi-Fi address as a
+proxy subnet. The corresponding source is available from the upstream repository at the tag and commit above; the
+build script in this repository reproduces the Android binary.
+
+EasyTier is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license text for details.

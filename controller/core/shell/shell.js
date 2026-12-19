@@ -71,11 +71,30 @@
       lanPairFailed: '配对失败。请确认两端连着同一 Wi‑Fi，并扫描 Android 设备上最新的配对二维码。',
       accountlessTitle: 'Tailcat（免登录）',
       accountlessRelayHint: '请确认被控端仍开启 Tailcat，而且两端能访问公共中继。',
-      pairCodeEntry: '输入配对码',
-      pairCode: '6 位配对码', pairCodeHint: '输入 Android 设备上显示的 6 位数字', pairSubmit: '配对',
-      pairVerifyTitle: '核对设备', pairVerifyLabel: '安全校验码', pairChecking: '正在读取设备校验码…',
-      pairVerifyHelp: '核对这组安全校验码是否和 Android 设备屏幕上显示的一致。',
-      pairCodesMatch: '一致，配对', pairCodesDiffer: '返回重选',
+      pairCodeEntry: '输入 IP',
+      pairCode: '设备 IP / 端口', pairCodeHint: '输入 Android 设备配对页显示的 IP 地址和端口', pairSubmit: '配对',
+      pairManualHint: '输入 Android 设备配对页显示的 IP 地址和端口（端口默认 47820）。',
+      pairIpLabel: '设备 IP 地址', pairPortLabel: '端口', pairIpPlaceholder: '192.168.1.23', pairPortPlaceholder: '47820',
+      pairContinue: '下一步',
+      pairVerifyTitle: '确认设备指纹', pairVerifyLabel: 'TLS 证书指纹（SHA-256）', pairChecking: '正在读取设备信息…',
+      pairVerifyAddress: '设备地址',
+      pairVerifyHelp: '请核对这组完整指纹是否与 Android 设备配对页显示的 TLS 证书指纹完全一致。',
+      pairFingerprintMatch: '指纹一致，继续', pairBack: '返回',
+      pairPasswordTitle: '输入访问密码', pairPasswordLabel: '访问密码',
+      pairPasswordHelp: '请输入 Android 设备上设置的访问密码；验证通过后即可完成配对，今后连接无需再次输入。',
+      pairLegacyQR: '旧版配对码二维码已停用，请更新 Android 被控端并扫描新二维码或手动输入 IP。',
+      pairInvalidInvitation: '配对二维码无效，请扫描 Android 设备上最新的二维码。',
+      pairInvalidDevice: 'IP 地址或端口无效，请检查后重试。',
+      pairWindowClosed: 'Android 设备的 5 分钟配对窗口已关闭或过期，请在被控端点「开启配对」后重试。',
+      pairPasswordRequired: '请输入 Android 设备访问密码。',
+      pairWrongPassword: '访问密码错误，请重试。',
+      pairWrongPasswordWait: s => `访问密码错误，请 ${s} 秒后再试。`,
+      pairThrottled: s => `尝试过于频繁，请 ${s} 秒后再试。`,
+      pairUnavailable: '被控端暂时无法验证访问密码，请稍后重试。',
+      pairAccountlessRequiresLan: '跨网配对需从局域网完成首次配对。',
+      pairUnreachable: '暂时连不上这台 Android 设备，请检查 IP、端口和网络后重试。',
+      pairDefaultError: '配对失败，请检查设备状态后重试。',
+      pinRepair: '重新配对',
       pairPhone: '选择 Android 设备', pairFinding: '正在查找附近的 Android 设备…',
       pairNoPhones: '没有找到设备。请确认两端在同一 Wi‑Fi，且 Android 设备已开启局域网连接。',
       pairRetrySearch: '重新查找',
@@ -89,6 +108,10 @@
       language: '语言', langFoot: '同步应用到菜单栏、设备列表与远程控制画面。',
       securityTitle: '安全与已信任设备', shortcutsTitle: '操作与快捷键',
       groupAccount: '账号与安全', groupGeneral: '通用',
+      easytierTitle: 'EasyTier 组网', easytierEnable: '启用 EasyTier', easytierHint: '开启后先尝试局域网直连，失败再回退到 EasyTier；两端可只开一端。',
+      easytierName: '网络名称', easytierSecret: '网络密钥', easytierSecretKeep: '留空保留已保存密钥', easytierPeers: '节点 / 服务器（每行一个，默认端口 11010）',
+      easytierSave: '保存并应用', easytierSaved: '已保存', easytierState: { stopped: '已停止', starting: '启动中', running: '运行中', error: '启动失败', unavailable: 'EasyTier 不可用' },
+      easytierMissing: '当前安装包不包含 EasyTier 组件。', easytierBusy: '无法连接到本地核心。',
       updateCheck: '检查更新', updateAuto: '自动检查更新', updateLater: '稍后', updateClose: '关闭',
       updateAvailable: v => `发现新版本 ${v}`, updateTitle: v => `DD远程 ${v} 可更新`,
       updateChecking: '正在检查…', updateCurrent: '已是最新版本', updateNoRelease: '暂未发布正式版',
@@ -234,11 +257,30 @@
       lanPairFailed: 'Pairing failed. Check that both devices are on the same Wi-Fi and scan the latest QR code on Android.',
       accountlessTitle: 'Tailcat (no sign-in)',
       accountlessRelayHint: 'Check that Tailcat is enabled on the Android device and both devices can reach the public relay.',
-      pairCodeEntry: 'Enter pairing code',
-      pairCode: '6-digit pairing code', pairCodeHint: 'Enter the 6 digits shown on Android', pairSubmit: 'Pair',
-      pairVerifyTitle: 'Verify device', pairVerifyLabel: 'Verification code', pairChecking: 'Reading the device verification code…',
-      pairVerifyHelp: 'Check that this verification code matches the one shown on Android.',
-      pairCodesMatch: 'Codes match, pair', pairCodesDiffer: 'Go back',
+      pairCodeEntry: 'Enter IP address',
+      pairCode: 'Device IP / port', pairCodeHint: 'Enter the IP address and port shown on the Android device', pairSubmit: 'Pair',
+      pairManualHint: 'Enter the IP address and port shown on the Android pairing page (port defaults to 47820).',
+      pairIpLabel: 'Device IP address', pairPortLabel: 'Port', pairIpPlaceholder: '192.168.1.23', pairPortPlaceholder: '47820',
+      pairContinue: 'Continue',
+      pairVerifyTitle: 'Verify device fingerprint', pairVerifyLabel: 'TLS certificate fingerprint (SHA-256)', pairChecking: 'Reading device information…',
+      pairVerifyAddress: 'Device address',
+      pairVerifyHelp: 'Confirm that this full certificate fingerprint matches the TLS fingerprint shown on the Android pairing page.',
+      pairFingerprintMatch: 'Fingerprints match, continue', pairBack: 'Back',
+      pairPasswordTitle: 'Enter access password', pairPasswordLabel: 'Access password',
+      pairPasswordHelp: 'Enter the access password set on the Android device. After pairing, connections use the saved token without asking again.',
+      pairLegacyQR: 'Old pairing-code QR codes are no longer supported. Update the Android app and scan the new QR code or enter its IP address manually.',
+      pairInvalidInvitation: 'This pairing QR code is invalid. Scan the latest QR code shown on the Android device.',
+      pairInvalidDevice: 'Invalid IP address or port. Check it and try again.',
+      pairWindowClosed: 'The Android pairing window is closed or expired. Start pairing again on the Android device and retry.',
+      pairPasswordRequired: 'Enter the Android access password.',
+      pairWrongPassword: 'Wrong access password. Try again.',
+      pairWrongPasswordWait: s => `Wrong access password. Try again in ${s}s.`,
+      pairThrottled: s => `Too many attempts. Try again in ${s}s.`,
+      pairUnavailable: 'The Android device cannot verify the access password right now. Try again later.',
+      pairAccountlessRequiresLan: 'Complete the first pairing on the local network.',
+      pairUnreachable: 'Cannot reach this Android device. Check the IP address, port and network, then retry.',
+      pairDefaultError: 'Pairing failed. Check the device and try again.',
+      pinRepair: 'Pair again',
       pairPhone: 'Choose Android device', pairFinding: 'Looking for nearby Android devices…',
       pairNoPhones: 'No devices found. Check that both are on the same Wi-Fi and local access is on in Android.',
       pairRetrySearch: 'Search again',
@@ -252,6 +294,10 @@
       language: 'Language', langFoot: 'Syncs across the menu bar, device list, and remote screen controls.',
       securityTitle: 'Security & trusted devices', shortcutsTitle: 'Controls & shortcuts',
       groupAccount: 'Account & security', groupGeneral: 'General',
+      easytierTitle: 'EasyTier network', easytierEnable: 'Enable EasyTier', easytierHint: 'When enabled, LAN direct is tried first and EasyTier is used as fallback; either side may run it alone.',
+      easytierName: 'Network name', easytierSecret: 'Network secret', easytierSecretKeep: 'Leave blank to keep the saved secret', easytierPeers: 'Nodes / servers (one per line, default port 11010)',
+      easytierSave: 'Save & apply', easytierSaved: 'Saved', easytierState: { stopped: 'Stopped', starting: 'Starting', running: 'Running', error: 'Failed', unavailable: 'EasyTier unavailable' },
+      easytierMissing: 'This package does not include the EasyTier component.', easytierBusy: 'Cannot reach the local core.',
       updateCheck: 'Check for updates', updateAuto: 'Automatically check for updates', updateLater: 'Later', updateClose: 'Close',
       updateAvailable: v => `Version ${v} available`, updateTitle: v => `DD-Remote ${v} is available`,
       updateChecking: 'Checking…', updateCurrent: 'You’re up to date', updateNoRelease: 'No stable release yet',
@@ -353,6 +399,10 @@
     const clean = String(hex || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
     return clean.length >= 12 ? clean.slice(0, 12).replace(/(.{4})(?=.)/g, '$1-') : '–';
   };
+  const formatFingerprint = hex => {
+    const clean = String(hex || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+    return clean.length === 64 ? clean.replace(/(.{8})(?=.)/g, '$1 ') : '–';
+  };
 
   const recallSession = k => { try { return sessionStorage.getItem(k); } catch (_) { return null; } };
   const rememberSession = (k, v) => { try { sessionStorage.setItem(k, v); } catch (_) {} };
@@ -424,7 +474,6 @@
     renderPins();
     renderUpdates();
     if (pendingMismatch) renderPinAlert();
-    if (lanCodePane()) renderPairingPhones();
   }
 
   function postToFrame(msg) {
@@ -644,7 +693,7 @@
 
   function renderPhoneRows(list, devices, last) {
     const signature = JSON.stringify([resolveLang(langPref), last, devices.map(p =>
-      [p.ip, p.name, phoneLabel(p), phoneArt(p), p.online, p.route, p.cached, p.discovered, p.discoverable, p.checking, knownPins.has(p.ip)])]);
+      [p.ip, p.port, p.name, phoneLabel(p), phoneArt(p), p.online, p.route, p.cached, p.discovered, p.discoverable, p.checking, knownPins.has(p.ip)])]);
     if (list.dataset.rendered === signature) return;
     list.dataset.rendered = signature;
     const focusedIP = list.contains(document.activeElement) ? document.activeElement?.dataset.ip : '';
@@ -728,8 +777,8 @@
     if (iosHome && pinsLoaded && devicesReady && cacheSettled && state.state !== 'starting' && state.state !== 'error') {
       const snapshot = {
         signedIn: state.state === 'running',
-        phones: [...devices, ...discovered].map(({ ip, name, online, route, displayName, model, discoverable, tailnetPeer }) =>
-          ({ ip, name, online, route, displayName, model, discoverable, tailnetPeer, trusted: knownPins.has(ip) }))
+        phones: [...devices, ...discovered].map(({ ip, port, name, online, route, displayName, model, discoverable, tailnetPeer }) =>
+          ({ ip, port, name, online, route, displayName, model, discoverable, tailnetPeer, trusted: knownPins.has(ip) }))
       };
       const stored = JSON.stringify(snapshot);
       if (stored !== JSON.stringify(savedHome)) remember(homeCacheKey, stored);
@@ -740,7 +789,19 @@
   async function api(path, body, signal) {
     const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': key, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal });
-    if (!r.ok) throw Object.assign(new Error('api'), { status: r.status });
+    if (!r.ok) {
+      let payload = {};
+      try {
+        const text = (await r.text()).slice(0, 4096);
+        try { payload = JSON.parse(text) || {}; } catch (_) { payload = {}; }
+      } catch (_) {}
+      throw Object.assign(new Error(typeof payload.error === 'string' ? payload.error : 'api'), {
+        status: r.status,
+        code: typeof payload.error === 'string' ? payload.error : '',
+        retryAfterMs: Math.max(0, Number(payload.retryAfterMs) || 0),
+        payload,
+      });
+    }
     return r.status === 204 ? null : r.json();
   }
 
@@ -929,11 +990,30 @@
   $('update-later').addEventListener('click', closeUpdate);
   updateDialog.addEventListener('cancel', e => { e.preventDefault(); closeUpdate(); });
 
+  // ---- EasyTier settings (controller side; the core runs the bundled easytier-core with no TUN) ----
+  function renderEasyTier(res) {
+    const view = res?.view || {}, status = res?.status || {};
+    $('easytier-enabled').setAttribute('aria-checked', String(!!view.enabled));
+    if ($('easytier-name').value === '' || document.activeElement !== $('easytier-name')) $('easytier-name').value = view.networkName || '';
+    if ($('easytier-secret').value === '') $('easytier-secret').placeholder = view.hasSecret ? T.easytierSecretKeep : T.easytierSecret;
+    if (document.activeElement !== $('easytier-peers')) $('easytier-peers').value = (view.peers || []).join('\n');
+    const st = status.state || 'stopped';
+    const errorCodes = { easytier_missing: T.easytierMissing };
+    const detail = status.lastError ? (errorCodes[status.lastError] || status.lastError) : '';
+    $('easytier-status').textContent = (T.easytierState[st] || st) + (detail ? ' · ' + detail : '');
+  }
+  async function loadEasyTier() {
+    $('easytier-saved').textContent = '';
+    try { renderEasyTier(await api('/api/easytier')); }
+    catch (_) { $('easytier-status').textContent = T.easytierBusy; }
+  }
+
   // ---- settings sub-page navigation ----
-  const PREFS_VIEWS = ['root', 'language', 'security', 'about', 'shortcuts', 'privacy', 'licenses', 'license-detail'];
+  const PREFS_VIEWS = ['root', 'language', 'security', 'easytier', 'about', 'shortcuts', 'privacy', 'licenses', 'license-detail'];
   const PREFS_PARENTS = {
     language: 'root',
     security: 'root',
+    easytier: 'root',
     about: 'root',
     shortcuts: 'about',
     privacy: 'about',
@@ -1022,6 +1102,7 @@
     updatePrefsHeader();
     $('prefs-title').focus({ preventScroll: true });
     if (prefsPage === 'security') loadPins();
+    if (prefsPage === 'easytier') loadEasyTier();
     if (prefsPage === 'about') loadLocalDevice();
     if (prefsPage === 'licenses') loadLicenses();
   }
@@ -1088,7 +1169,7 @@
         `<button type="button" class="btn-text pin-copy"></button><button type="button" class="btn-text danger-text pin-forget"></button></span></div>`;
       row.querySelector('.t-body').textContent = displayName;
       // A Tailcat address is a long key-derived IPv6 that tells a person nothing; name the method instead.
-      row.querySelector('.t-small').textContent = live.route === 'accountless' ? T.routes.accountless : item.ip;
+      row.querySelector('.t-small').textContent = live.route === 'accountless' ? T.routes.accountless : `${item.ip}${item.port || live.port ? `:${item.port || live.port}` : ''}`;
       row.querySelector('.pin-code-text').textContent = code;
       const copyBtn = row.querySelector('.pin-copy');
       copyBtn.textContent = T.copy;
@@ -1166,31 +1247,30 @@
   function renderPinAlert() {
     const sheet = $('pin-alert');
     if (!sheet || !pendingMismatch) return;
-    const isFirst = pendingMismatch.mode === 'first';
     const name = pretty(pendingMismatch.name) || pendingMismatch.ip;
     const icon = $('pin-alert-icon');
-    if (icon) icon.className = isFirst ? 'tile ok lg' : 'tile err lg';
+    if (icon) icon.className = 'tile err lg';
     const title = $('pin-alert-title');
-    if (title) title.textContent = isFirst ? T.pinFirstTitle(name) : T.pinAlertTitle(name);
+    if (title) title.textContent = T.pinAlertTitle(name);
     const desc = $('pin-alert-desc');
-    if (desc) desc.textContent = isFirst ? T.pinFirstDesc : T.pinAlertDesc;
+    if (desc) desc.textContent = T.pinAlertDesc;
     const oldRow = $('pin-old-row');
-    if (oldRow) oldRow.hidden = isFirst;
+    if (oldRow) oldRow.hidden = !pendingMismatch.oldPin;
     const oldEl = $('pin-old'), newEl = $('pin-new');
-    if (oldEl) oldEl.textContent = formatPin(pendingMismatch.oldPin);
-    if (newEl) newEl.textContent = formatPin(pendingMismatch.newPin);
+    if (oldEl) oldEl.textContent = formatFingerprint(pendingMismatch.oldPin);
+    if (newEl) newEl.textContent = formatFingerprint(pendingMismatch.newPin);
     const hint = $('pin-check-hint');
-    if (hint) hint.textContent = isFirst ? T.pinFirstHint : T.pinCheckHint;
+    if (hint) hint.textContent = T.pinCheckHint;
     const cancelBtn = $('pin-cancel');
     if (cancelBtn) {
-      cancelBtn.textContent = isFirst ? T.pinFirstCancel : T.pinKeepBlocked;
-      cancelBtn.className = isFirst ? 'btn secondary' : 'btn primary';
+      cancelBtn.textContent = T.pinKeepBlocked;
+      cancelBtn.className = 'btn primary';
     }
     const trustBtn = $('pin-trust');
     if (trustBtn) {
-      trustBtn.hidden = !pendingMismatch.newPin;
-      trustBtn.textContent = isFirst ? T.pinFirstTrust : T.pinTrustNew;
-      trustBtn.className = isFirst ? 'btn primary' : 'btn danger-soft';
+      trustBtn.hidden = !pendingMismatch.ip;
+      trustBtn.textContent = T.pinRepair;
+      trustBtn.className = 'btn danger-soft';
     }
     sheet.hidden = false;
   }
@@ -1224,10 +1304,19 @@
 
   // The app's own keyboard (iOS): its text and keys go to the Android device's page as they come.
   let nativeKeyboard = false;
+  let orientationCapable = false;
   window.ddEnableNativeKeyboard = () => {
     nativeKeyboard = true;
     if (helloed) postToFrame({ type: 'native_keyboard_ready' });
   };
+  window.ddOrientationCapability = enabled => {
+    orientationCapable = enabled === true;
+    if (helloed) postToFrame({ type: 'orientation_capability', enabled: orientationCapable });
+  };
+  function setImmersiveLandscape(on) {
+    document.documentElement.classList.toggle('immersive-landscape', !!on);
+    if (helloed) postToFrame({ type: 'immersive_landscape', on: !!on });
+  }
   window.ddNativeInput = input => {
     if (helloed && input && typeof input === 'object') postToFrame({ ...input, type: 'native_input' });
   };
@@ -1307,16 +1396,20 @@
       }, attempt >= WARN_AFTER ? 5000 : 800);
     };
     let res;
-    try { res = await api('/api/connect', { ip: p.ip, name: p.name }, request.signal); }
-    catch (_) { again(); return; }
+    try { res = await api('/api/connect', { ip: p.ip, name: p.name, port: Number(p.port) || 0 }, request.signal); }
+    catch (err) {
+      if (generation === dialGeneration && err.status === 409 && err.payload?.needsPairing && err.payload.ip) {
+        showRemote(false);
+        startPairingForDevice({
+          ip: err.payload.ip, port: Number(err.payload.port) || Number(p.port) || 47820,
+          pin: err.payload.pin || '', name: err.payload.name || p.name || '', channel: channelForPhone(p),
+        });
+        return;
+      }
+      again(); return;
+    }
     finally { if (dialRequest === request) dialRequest = null; }
     if (generation !== dialGeneration) return;
-    if (res && res.needsTrust && res.pin) {
-      showRemote(false);
-      pendingMismatch = { mode: 'first', ip: res.ip || p.ip, name: res.name || p.name, oldPin: '', newPin: res.pin };
-      renderPinAlert();
-      return;
-    }
     const url = res?.url;
     const origin = originOf(url);
     const port = Number(/^http:\/\/127\.0\.0\.1:(\d+)$/.exec(origin)?.[1]);
@@ -1375,7 +1468,6 @@
     const oldLAN = new Set(phones.filter(p => p.route === 'lan' && p.discoverable).map(p => p.ip));
     phones = next;
     renderPins();
-    if (lanCodePane()) renderPairingPhones();
     if (cachedPhones.length && pinsLoaded) {
       const received = new Set(next.map(p => p.ip));
       cachedPhones = cachedPhones.filter(p => !received.has(p.ip));
@@ -1407,6 +1499,8 @@
         return { type: 'native_keyboard', show: m.show === true };
       case 'status_bar':
         return { type: 'status_bar', darkIcons: m.darkIcons === true };
+      case 'orientation':
+        return { type: 'orientation', value: ['landscape', 'portrait', 'restore'].includes(m.value) ? m.value : 'restore' };
       default:
         return null;
     }
@@ -1423,6 +1517,7 @@
         helloed = true; clearTimeout(dialTimer); dial(null);
         if (safeArea) postToFrame({ type: 'safe_area', ...safeArea });
         if (nativeKeyboard) postToFrame({ type: 'native_keyboard_ready' });
+        postToFrame({ type: 'orientation_capability', enabled: orientationCapable });
         if (keyboardInset !== null) postToFrame({ type: 'keyboard_inset', bottom: keyboardInset });
         {
           const target = e.source;
@@ -1469,13 +1564,18 @@
         checkUpdates();
         break;
       case 'language': applyLanguage(m.lang || '', false); tellHost({ type: 'language', lang: resolveLang(langPref), pref: langPref }); break;
+      case 'orientation': {
+        const value = ['landscape', 'portrait', 'restore'].includes(m.value) ? m.value : 'restore';
+        if (!orientationCapable) { setImmersiveLandscape(false); break; }
+        setImmersiveLandscape(value === 'landscape');
+        tellHost({ type: 'view_orientation', value });
+        break;
+      }
       case 'screen': case 'pair': case 'plain': case 'remote_keyboard': case 'haptic': case 'native_keyboard': case 'status_bar': {
         const safe = sanitizeFrameHostMessage(m);
         if (safe) tellHost(safe);
         break;
       }
-      // The page's lock asks this computer's owner; only the window around the page can do that.
-      case 'unlock_request': tellHost({ type: 'unlock_request' }); break;
       case 'link':
         if (m.state === 'lost' || m.state === 'failed' || m.state === 'picture') {
           routeNeedsRetry = true;
@@ -1492,8 +1592,7 @@
     }
   });
 
-  window.ddShowPhones = () => showRemote(false);
-  window.ddUnlockResult = ok => { if (current && helloed) postToFrame({ type: 'unlock_result', ok: ok === true }); };
+  window.ddShowPhones = () => { setImmersiveLandscape(false); showRemote(false); };
   window.ddOpenSettings = () => {
     if (current && helloed) postToFrame({ type: 'open_settings' });
     else togglePrefs(true, 'root');
@@ -1501,54 +1600,103 @@
   let addingDevice = false;
   let nativeDiscoveryTimer, lanCamera, lanScanTimer, lanGeneration = 0, lanPairing = false;
   let macQRRequest = null;
-  let pairPane = 'choice', pairDiscoveryTimer = 0, pendingVerification = null, pairChannel = 'lan', selectedPairPhone = '';
+  let pairPane = 'choice', pairChannel = 'lan';
+  let pairPrepare = null, pairVerifyReturn = 'choice';
   let tailcatJob = '', tailcatPollTimer = 0, tailcatDeadline = 0, tailcatGeneration = 0;
   let tailcatReturnPane = 'scan';
   const pairPages = {
     choice: 'pair-choice', scan: 'pair-scan-page', code: 'pair-code-page', account: 'pair-account-page',
-    catWait: 'pair-cat-wait-page', verify: 'pair-verify-page',
+    catWait: 'pair-cat-wait-page', verify: 'pair-verify-page', password: 'pair-password-page',
   };
   const pairTitles = {
     choice: 'addDevice', account: 'pairAccountTitle',
-    catWait: 'pairCatConnectingTitle', verify: 'pairVerifyTitle',
+    catWait: 'pairCatConnectingTitle', verify: 'pairVerifyTitle', password: 'pairPasswordTitle',
   };
-  const lanCodePane = () => addingDevice && pairPane === 'code' && pairChannel === 'lan';
 
   function pairStatus(id, key, error = false) {
     const el = $(id);
-    el.textContent = key ? T[key] : '';
+    if (!el) return;
+    el.textContent = key ? (T[key] || key) : '';
     el.classList.toggle('is-error', Boolean(key && error));
   }
 
   function labelPairingElement(id, key) {
     const el = $(id);
+    if (!el) return;
     el.dataset.t = key;
     if (el.textContent !== T[key]) el.textContent = T[key];
   }
 
   function beginLanDiscovery() {
-    clearTimeout(pairDiscoveryTimer);
-    pairDiscoveryTimer = setTimeout(() => {
-      pairDiscoveryTimer = 0;
-      renderPairingPhones();
-    }, 5000);
     startLanDiscovery();
-    renderPairingPhones();
+  }
+
+  function pairAddressText(prep) {
+    const host = String(prep?.ip || '').includes(':') ? `[${prep.ip}]` : String(prep?.ip || '');
+    return `${host}:${Number(prep?.port) || 47820}`;
+  }
+
+  function pairErrorMessage(err) {
+    const code = String(err?.code || '');
+    const wait = Math.max(0, Math.ceil((Number(err?.retryAfterMs) || 0) / 1000));
+    switch (code) {
+      case 'legacy_pairing_code': return T.pairLegacyQR;
+      case 'invalid_invitation': return T.pairInvalidInvitation;
+      case 'invalid_device': case 'invalid_device_key': return T.pairInvalidDevice;
+      case 'device_not_found': return T.pairPhoneMissing;
+      case 'key_mismatch': return T.pairKeyMismatch;
+      case 'pairing_window_closed': case 'pairing_window_expired': return T.pairWindowClosed;
+      case 'password_required': return T.pairPasswordRequired;
+      case 'wrong_password': return wait ? T.pairWrongPasswordWait(wait) : T.pairWrongPassword;
+      case 'password_throttled': case 'request_throttled': return T.pairThrottled(wait || 5);
+      case 'pairing_unavailable': return T.pairUnavailable;
+      case 'accountless_requires_lan': return T.pairAccountlessRequiresLan;
+      case 'phone_timeout': case 'phone_unreachable': return T.pairUnreachable;
+      default:
+        return err?.status === 404 ? T.pairPhoneMissing : err?.status === 400 ? T.pairInvalidDevice : T.pairDefaultError;
+    }
+  }
+
+  function channelForPhone(p) {
+    if (p?.tailnetPeer || ['direct', 'derp', 'peerRelay'].includes(p?.route)) return 'tailscale';
+    return /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(String(p?.ip || '')) ? 'tailscale' : 'lan';
+  }
+
+  function syncPairButtons() {
+    const busy = lanPairing;
+    if ($('lan-camera')) $('lan-camera').disabled = busy;
+    if ($('lan-image')) $('lan-image').disabled = busy;
+    if ($('pair-code-submit')) $('pair-code-submit').disabled = busy || pairChannel === 'tailcat' || !$('pair-ip')?.value.trim();
+    if ($('pair-verify-confirm')) $('pair-verify-confirm').disabled = busy || !pairPrepare?.pin;
+    if ($('pair-password-submit')) $('pair-password-submit').disabled = busy || !$('pair-password-input')?.value;
+  }
+
+  function renderVerifyPage() {
+    if ($('pair-verify-address')) $('pair-verify-address').textContent = pairAddressText(pairPrepare);
+    if ($('pair-verification-code')) $('pair-verification-code').textContent = formatFingerprint(pairPrepare?.pin || '');
+    syncPairButtons();
+  }
+
+  function renderPasswordPage() {
+    if ($('pair-password-target')) {
+      const name = [pretty(pairPrepare?.phoneName), pairPrepare?.phoneModel].filter(Boolean).join(' · ');
+      $('pair-password-target').textContent = [name, pairAddressText(pairPrepare)].filter(Boolean).join(' · ');
+    }
+    syncPairButtons();
   }
 
   function showPairPane(pane, focus = true) {
     stopLanCamera();
-    for (const id of ['lan-status', 'pair-code-status', 'pair-cat-code-status', 'pair-verify-status']) pairStatus(id);
-    clearTimeout(pairDiscoveryTimer);
-    pairDiscoveryTimer = 0;
+    for (const id of ['lan-status', 'pair-code-status', 'pair-cat-code-status', 'pair-verify-status', 'pair-password-status']) pairStatus(id);
     if (pairPane === 'catWait' && pane !== 'catWait') cancelTailcatPairing();
-    if (pairPane === 'code' && pane !== 'verify') $('pair-cat-invite').value = '';
+    if (pairPane === 'password' && pane !== 'password' && $('pair-password-input')) $('pair-password-input').value = '';
     if (pane === 'choice') {
-      $('pair-code').value = '';
-      selectedPairPhone = '';
+      pairPrepare = null;
+      pairChannel = 'lan';
+      pairVerifyReturn = 'choice';
+      if ($('pair-cat-invite')) $('pair-cat-invite').value = '';
     }
     pairPane = pane;
-    if (pane !== 'verify') pendingVerification = null;
     for (const [name, id] of Object.entries(pairPages)) $(id).hidden = name !== pane;
     const tailcat = pairChannel === 'tailcat';
     const tabbed = pane === 'scan' || pane === 'code';
@@ -1566,13 +1714,17 @@
     }
     if (focus) $('connection-heading').focus();
     if (pane === 'account') renderTailStatus();
+    if (pane === 'verify') renderVerifyPage();
+    if (pane === 'password') renderPasswordPage();
     if (pane === 'code') {
       $('pair-code-form').hidden = tailcat;
       $('pair-cat-form').hidden = !tailcat;
       if (tailcat) {
-        $('pair-device-row').hidden = true;
         $('pair-cat-submit').disabled = !$('pair-cat-invite').value.trim();
-      } else beginLanDiscovery();
+      } else {
+        syncPairButtons();
+        beginLanDiscovery();
+      }
     }
   }
 
@@ -1626,31 +1778,106 @@
     return window.jsQR(data.data, data.width, data.height, { inversionAttempts: attemptBoth ? 'attemptBoth' : 'dontInvert' })?.data || '';
   }
 
-  const pairingButtons = ['lan-camera', 'lan-image', 'pair-code-submit', 'pair-verify-confirm'];
-  async function submitLANPairing(payload) {
+  async function submitPreparedPairing(password, generation, statusId) {
+    const prep = pairPrepare;
+    if (!prep?.pin) return false;
+    pairStatus(statusId, 'lanPairing');
+    try {
+      const phone = await api('/api/lan/pair', {
+        ip: prep.ip, port: prep.port, pin: prep.pin, password: password || '',
+        channel: prep.channel || 'lan', via: prep.source === 'qr' ? 'qr' : 'ip',
+      });
+      if (generation !== lanGeneration) return false;
+      if (phone?.displayName) savePhoneInfo(phone.ip, { name: phone.displayName, model: phone.model });
+      if (phone?.ip) knownPins.set(phone.ip, prep.pin);
+      $('pair-password-input').value = '';
+      showAddDevice(false, true);
+      return true;
+    } catch (err) {
+      if (generation !== lanGeneration) return false;
+      if (err.code === 'password_required') {
+        if (pairPane !== 'password') showPairPane('password');
+        pairStatus('pair-password-status', 'pairPasswordRequired', true);
+        return false;
+      }
+      const target = pairPane === 'password' ? 'pair-password-status' : pairPane === 'verify' ? 'pair-verify-status' : statusId;
+      pairStatus(target, pairErrorMessage(err), true);
+      return false;
+    }
+  }
+
+  async function preparePairing(params, statusId) {
     if (lanPairing || !addingDevice) return;
     stopLanCamera();
     lanPairing = true;
-    for (const id of pairingButtons) $(id).disabled = true;
+    syncPairButtons();
+    pairStatus(statusId, 'lanPairing');
     const generation = lanGeneration;
-    const fromQR = Boolean(payload.invitation);
-    const status = fromQR ? 'lan-status' : 'pair-verify-status';
-    pairStatus(status, 'lanPairing');
+    const channel = params.channel || 'lan';
     try {
-      const phone = await api('/api/lan/pair', { ...payload, channel: 'lan' });
-      if (phone.displayName) savePhoneInfo(phone.ip, { name: phone.displayName, model: phone.model });
-      if (generation === lanGeneration) showAddDevice(false, true);
-    } catch (err) {
-      if (generation === lanGeneration) {
-        if (err.status === 412 && !fromQR) pendingVerification = null;
-        pairStatus(status, fromQR ? 'lanPairFailed'
-          : err.status === 412 ? 'pairKeyMismatch' : err.status === 404 ? 'pairPhoneMissing' : 'pairCodeFailed', true);
+      const res = await api('/api/lan/prepare', params);
+      if (generation !== lanGeneration || !addingDevice) return;
+      if (!res || !/^[0-9a-f]{64}$/i.test(String(res.pin || ''))) throw Object.assign(new Error('invalid'), { code: 'invalid_pairing_response' });
+      pairPrepare = {
+        ip: String(res.ip || params.ip || ''), port: Number(res.port) || 47820,
+        pin: String(res.pin).toLowerCase(), channel: res.channel || channel,
+        source: res.source || (params.invitation ? 'qr' : 'ip'),
+        phoneName: res.phoneName || res.name || '', phoneModel: res.phoneModel || res.model || '',
+      };
+      if (res.needsPinConfirmation) {
+        if (pairPane !== 'verify') pairVerifyReturn = pairPane === 'scan' || pairPane === 'code' ? pairPane : 'choice';
+        showPairPane('verify');
+        return;
       }
+      if (res.passwordRequired) {
+        if (pairPane !== 'verify' && pairVerifyReturn === 'choice') pairVerifyReturn = pairPane === 'scan' || pairPane === 'code' ? pairPane : 'choice';
+        showPairPane('password');
+        return;
+      }
+      await submitPreparedPairing('', generation, statusId);
+    } catch (err) {
+      if (generation === lanGeneration && addingDevice) pairStatus(statusId, pairErrorMessage(err), true);
     } finally {
       lanPairing = false;
-      for (const id of pairingButtons) $(id).disabled = false;
-      if (lanCodePane()) renderPairingPhones();
-      if (pairPane === 'verify') $('pair-verify-confirm').disabled = !pendingVerification;
+      syncPairButtons();
+    }
+  }
+
+  async function submitPreparedPassword() {
+    if (lanPairing || !pairPrepare || pairPane !== 'password') return;
+    const password = $('pair-password-input').value;
+    if (!password) return;
+    const generation = lanGeneration;
+    lanPairing = true;
+    syncPairButtons();
+    try { await submitPreparedPairing(password, generation, 'pair-password-status'); }
+    finally { lanPairing = false; syncPairButtons(); }
+  }
+
+  function confirmFingerprint() {
+    if (lanPairing || !pairPrepare?.pin || pairPane !== 'verify') return;
+    void preparePairing({ ip: pairPrepare.ip, port: pairPrepare.port, pin: pairPrepare.pin, channel: pairPrepare.channel }, 'pair-verify-status');
+  }
+
+  function startPairingForDevice(info) {
+    if (!info?.ip) return;
+    closePinAlert();
+    if (!addingDevice) showAddDevice(true, false);
+    pairChannel = 'lan';
+    const port = Number(info.port) || 47820;
+    if (info.pin) {
+      pairPrepare = {
+        ip: String(info.ip), port, pin: String(info.pin).toLowerCase(),
+        channel: info.channel || channelForPhone(info), source: 'ip', phoneName: info.name || '', phoneModel: '',
+      };
+      pairVerifyReturn = 'choice';
+      showPairPane('verify');
+    } else {
+      showPairPane('code');
+      $('pair-ip').value = String(info.ip);
+      $('pair-port').value = port === 47820 ? '' : String(port);
+      syncPairButtons();
+      void preparePairing({ ip: info.ip, port, channel: info.channel || channelForPhone(info) }, 'pair-code-status');
     }
   }
 
@@ -1660,12 +1887,13 @@
       else { stopLanCamera(); pairStatus('lan-status', 'lanQrInvalid', true); }
       return;
     }
-    if (pairChannel !== 'lan' || !invitation.startsWith('ddremote://lan?') || invitation.length > 256) {
+    if (pairChannel !== 'lan' || !invitation.startsWith('ddremote://lan?') || invitation.length > 320) {
       stopLanCamera();
       pairStatus('lan-status', 'lanQrInvalid', true);
       return;
     }
-    return submitLANPairing({ invitation });
+    pairVerifyReturn = 'scan';
+    return preparePairing({ invitation }, 'lan-status');
   }
 
   function cancelTailcatPairing() {
@@ -1743,52 +1971,11 @@
     }
   }
 
-  function renderPairingPhones() {
-    const local = phones.filter(p => p.discoverable && p.route === 'lan');
-    const target = local.length === 1 ? local[0].ip : local.some(p => p.ip === selectedPairPhone) ? selectedPairPhone : '';
-    selectedPairPhone = target;
-    const list = $('pair-device-list');
-    $('pair-device-row').hidden = local.length <= 1;
-    if (local.length > 1) {
-      const signature = JSON.stringify([target, local.map(p => [p.ip, p.displayName || p.name])]);
-      if (list.dataset.rendered !== signature) {
-        list.dataset.rendered = signature;
-        setChildren(list, ...local.map(p => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'row no-tile';
-          b.dataset.ip = p.ip;
-          b.setAttribute('role', 'radio');
-          b.setAttribute('aria-checked', String(p.ip === target));
-          b.innerHTML = '<span class="text"><span class="t-body"></span><span class="t-small"></span></span><span class="check" aria-hidden="true"></span>';
-          b.querySelector('.t-body').textContent = p.displayName || p.name;
-          b.querySelector('.t-small').textContent = p.ip;
-          b.addEventListener('click', () => { selectedPairPhone = p.ip; renderPairingPhones(); });
-          return b;
-        }));
-      }
-    } else if (list.dataset.rendered) {
-      list.dataset.rendered = '';
-      setChildren(list);
-    }
-    $('pair-target-bar').hidden = local.length !== 1;
-    if (local.length === 1) {
-      $('pair-target-name').textContent = `${local[0].displayName || local[0].name} · ${local[0].ip}`;
-    }
-    const searching = local.length === 0 && Boolean(pairDiscoveryTimer);
-    $('pair-discovery-box').hidden = local.length > 0;
-    $('pair-discovery-spinner').hidden = !searching;
-    $('pair-discovery-status').textContent = local.length ? '' : searching ? T.pairFinding : T.pairNoPhones;
-    $('pair-rediscover').hidden = local.length > 0 || searching;
-    $('pair-code-submit').disabled = lanPairing || !target || !/^[0-9]{6}$/.test($('pair-code').value);
-  }
-
   $('pair-nearby').addEventListener('click', () => { pairChannel = 'lan'; showPairPane('scan'); });
   $('pair-cat').addEventListener('click', () => { pairChannel = 'tailcat'; showPairPane('scan'); });
   $('pair-account').addEventListener('click', () => showPairPane('account'));
   $('pair-scan').addEventListener('click', () => { if (pairPane !== 'scan') showPairPane('scan', false); });
   $('pair-enter-code').addEventListener('click', () => { if (pairPane !== 'code') showPairPane('code', false); });
-  $('pair-rediscover').addEventListener('click', () => { if (lanCodePane()) beginLanDiscovery(); });
   $('pair-cat-retry').addEventListener('click', () => showPairPane(tailcatReturnPane));
   $('account-done').addEventListener('click', () => showAddDevice(false, true));
   $('pair-cat-form').addEventListener('submit', e => {
@@ -1801,50 +1988,34 @@
     }
     void startTailcatPairing(invitation, 'code');
   });
-  $('pair-code').addEventListener('input', () => {
-    const cleaned = String($('pair-code').value || '').replace(/\D+/g, '').slice(0, 6);
-    if ($('pair-code').value !== cleaned) $('pair-code').value = cleaned;
+  $('pair-ip').addEventListener('input', () => { pairStatus('pair-code-status'); syncPairButtons(); });
+  $('pair-port').addEventListener('input', () => {
+    const cleaned = String($('pair-port').value || '').replace(/\D+/g, '').slice(0, 5);
+    if ($('pair-port').value !== cleaned) $('pair-port').value = cleaned;
     pairStatus('pair-code-status');
-    renderPairingPhones();
+    syncPairButtons();
   });
   $('pair-cat-invite').addEventListener('input', () => {
     $('pair-cat-submit').disabled = !$('pair-cat-invite').value.trim();
     pairStatus('pair-cat-code-status');
   });
-  $('pair-code-form').addEventListener('submit', async e => {
+  $('pair-code-form').addEventListener('submit', e => {
     e.preventDefault();
-    const ip = selectedPairPhone;
-    const code = $('pair-code').value;
-    if (!ip || !/^[0-9]{6}$/.test(code) || !lanCodePane() || lanPairing) return;
-    stopLanCamera();
-    pairStatus('lan-status');
-    lanPairing = true;
-    for (const id of pairingButtons) $(id).disabled = true;
-    pairStatus('pair-code-status', 'pairChecking');
-    const generation = lanGeneration;
-    try {
-      // The phone only receives a TLS handshake before the user confirms its key.
-      const verification = await api('/api/lan/verify', { ip, channel: 'lan' });
-      if (generation !== lanGeneration || selectedPairPhone !== ip || $('pair-code').value !== code) return;
-      if (!/^[0-9a-f]{64}$/.test(verification?.pin)) throw new Error('Invalid device fingerprint');
-      pendingVerification = { ip, code, pin: verification.pin };
-      showPairPane('verify');
-      $('pair-verification-code').textContent = formatPin(verification.pin);
-    } catch (_) {
-      if (generation === lanGeneration) pairStatus('pair-code-status', 'pairPhoneMissing', true);
-    } finally {
-      lanPairing = false;
-      for (const id of pairingButtons) $(id).disabled = false;
-      if (lanCodePane()) {
-        renderPairingPhones();
-        if ($('pair-code-status').textContent === T.pairChecking) pairStatus('pair-code-status');
-      }
+    if (pairPane !== 'code' || pairChannel !== 'lan' || lanPairing) return;
+    const ip = $('pair-ip').value.trim();
+    const portText = $('pair-port').value.trim();
+    if (!ip) { pairStatus('pair-code-status', 'pairInvalidDevice', true); return; }
+    if (portText && (!/^\d{1,5}$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535)) {
+      pairStatus('pair-code-status', 'pairInvalidDevice', true);
+      return;
     }
+    pairVerifyReturn = 'code';
+    void preparePairing({ ip, port: portText ? Number(portText) : 0, channel: 'lan' }, 'pair-code-status');
   });
-  $('pair-verify-confirm').addEventListener('click', () => {
-    if (pairPane === 'verify' && pendingVerification) void submitLANPairing(pendingVerification);
-  });
-  $('pair-verify-back').addEventListener('click', () => showPairPane('code'));
+  $('pair-verify-confirm').addEventListener('click', confirmFingerprint);
+  $('pair-verify-back').addEventListener('click', backFromPairing);
+  $('pair-password-input').addEventListener('input', () => { pairStatus('pair-password-status'); syncPairButtons(); });
+  $('pair-password-form').addEventListener('submit', e => { e.preventDefault(); void submitPreparedPassword(); });
 
   async function scanLanImage(src) {
     if (!addingDevice || pairPane !== 'scan' || lanPairing) return;
@@ -1926,8 +2097,12 @@
     else pairStatus('lan-status', status === 'cancelled' ? undefined : 'lanCameraOff', status !== 'cancelled');
   };
   $('lan-camera').addEventListener('click', scanPairingCamera);
-  window.ddLanFound = ip => {
-    if (typeof ip === 'string') api('/api/lan/discovered', { ip }).catch(() => {});
+  window.ddLanFound = (ip, port) => {
+    if (typeof ip !== 'string') return;
+    const payload = { ip };
+    const pv = Number(port);
+    if (Number.isInteger(pv) && pv >= 1 && pv <= 65535) payload.port = pv;
+    api('/api/lan/discovered', payload).catch(() => {});
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopLanCamera(); });
   window.addEventListener('pagehide', () => { stopLanCamera(); clearInterval(nativeDiscoveryTimer); });
@@ -1936,7 +2111,8 @@
   $('add-device').addEventListener('click', () => showAddDevice(true, true));
   function backFromPairing() {
     if (pairPane === 'choice') showAddDevice(false, true);
-    else if (pairPane === 'verify') showPairPane('code');
+    else if (pairPane === 'password') showPairPane('verify');
+    else if (pairPane === 'verify') showPairPane(pairVerifyReturn || 'choice');
     else if (pairPane === 'catWait') showPairPane(tailcatReturnPane);
     else showPairPane('choice');
   }
@@ -1953,6 +2129,26 @@
     showPrefsPage(PREFS_PARENTS[prefsPage] || 'root');
   });
   $('open-language')?.addEventListener('click', () => showPrefsPage('language'));
+  $('open-easytier')?.addEventListener('click', () => showPrefsPage('easytier'));
+  $('easytier-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const status = $('easytier-status');
+    const enable = $('easytier-enabled');
+    const peers = $('easytier-peers').value.split(/\r?\n/);
+    status.textContent = T.easytierSave + '…';
+    try {
+      const res = await api('/api/easytier', { enabled: enable.getAttribute('aria-checked') === 'true', networkName: $('easytier-name').value.trim(), networkSecret: $('easytier-secret').value, peers });
+      $('easytier-secret').value = '';
+      renderEasyTier(res);
+      $('easytier-saved').textContent = T.easytierSaved;
+    } catch (err) {
+      $('easytier-saved').textContent = err.code ? (T.easytierState[err.code] || err.code) : T.easytierBusy;
+    }
+  });
+  $('easytier-enabled')?.addEventListener('click', e => {
+    const btn = e.currentTarget;
+    btn.setAttribute('aria-checked', String(btn.getAttribute('aria-checked') !== 'true'));
+  });
   $('open-security')?.addEventListener('click', () => showPrefsPage('security'));
   $('open-about')?.addEventListener('click', () => showPrefsPage('about'));
   $('open-shortcuts')?.addEventListener('click', () => showPrefsPage('shortcuts'));
@@ -2017,20 +2213,13 @@
 
   $('pin-close')?.addEventListener('click', closePinAlert);
   $('pin-cancel')?.addEventListener('click', closePinAlert);
-  $('pin-trust')?.addEventListener('click', async () => {
-    if (!pendingMismatch || !pendingMismatch.newPin) return;
-    const { mode, ip, name, newPin } = pendingMismatch;
-    if (mode !== 'first' && !confirm(T.pinTrustConfirm(formatPin(newPin)))) return;
-    try {
-      await api('/api/pin/reset', { ip, newPin });
-      knownPins.set(ip, newPin);
-      closePinAlert();
-      const target = phones.find(p => p.ip === ip) || { ip, name: name || ip, online: true };
-      connect(target);
-    } catch (_) {
-      closePinAlert();
-      $('phones-error').textContent = T.pinChanged;
-    }
+  $('pin-trust')?.addEventListener('click', () => {
+    if (!pendingMismatch?.ip) return;
+    const { ip, name, newPin, port } = pendingMismatch;
+    const phone = phones.find(p => p.ip === ip) || {};
+    const channel = pendingMismatch.channel || channelForPhone({ ...phone, ip });
+    closePinAlert();
+    startPairingForDevice({ ip, port: Number(port) || Number(phone.port) || 47820, pin: newPin || '', name: name || phone.name || '', channel });
   });
 
   $('open-login')?.addEventListener('click', () => {
@@ -2173,9 +2362,17 @@
         if (m.pin && !knownPins.has(m.ip) && addingDevice && !lanPairing && pairPane !== 'catWait') showAddDevice(false);
         if (m.pin) {
           knownPins.set(m.ip, m.pin);
+          const port = Number(m.port) || 0;
           const idx = pinsCache.findIndex(x => x.ip === m.ip);
-          if (idx >= 0) pinsCache[idx] = { ...pinsCache[idx], pin: m.pin };
-          else if (pinsCache.length) pinsCache.push({ ip: m.ip, pin: m.pin, name: phones.find(p => p.ip === m.ip)?.name || '' });
+          if (idx >= 0) pinsCache[idx] = { ...pinsCache[idx], pin: m.pin, ...(port ? { port } : {}) };
+          else if (pinsCache.length) pinsCache.push({ ip: m.ip, pin: m.pin, port, name: phones.find(p => p.ip === m.ip)?.name || '' });
+          let phoneChanged = false;
+          phones = phones.map(p => {
+            if (p.ip !== m.ip || !port || p.port === port) return p;
+            phoneChanged = true;
+            return { ...p, port };
+          });
+          if (phoneChanged) renderPhones();
         } else {
           knownPins.delete(m.ip);
           pinsCache = pinsCache.filter(x => x.ip !== m.ip);
@@ -2183,10 +2380,18 @@
         renderPins();
         if (current && m.ip === current.ip && m.pin) postToFrame({ type: 'phone_pin', pin: m.pin });
       }
+      else if (m.type === 'phone_endpoint') {
+        phones = phones.map(p => p.ip === m.ip ? { ...p, port: Number(m.port) || p.port } : p);
+        renderPhones();
+      }
       else if (m.type === 'pin_mismatch') {
         showRemote(false);
         if (m.ip && (m.oldPin || m.newPin)) {
-          pendingMismatch = { mode: 'mismatch', ip: m.ip, name: m.name || '', oldPin: m.oldPin || '', newPin: m.newPin || '' };
+          const live = phones.find(p => p.ip === m.ip) || {};
+          pendingMismatch = {
+            mode: 'mismatch', ip: m.ip, name: m.name || '', oldPin: m.oldPin || '', newPin: m.newPin || '',
+            port: Number(m.port) || Number(live.port) || 47820, channel: channelForPhone({ ...live, ip: m.ip }),
+          };
           renderPinAlert();
         } else {
           $('phones-error').textContent = T.pinChanged;

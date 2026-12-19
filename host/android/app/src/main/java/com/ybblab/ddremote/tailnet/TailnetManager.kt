@@ -100,6 +100,8 @@ class TailnetManager(
     private val context: Context,
     private val bridgeSecret: ByteArray,
     private val accountlessKeys: (() -> List<String>)? = null,
+    /** The running server's actual loopback bridge target, or null while no server is listening. */
+    private val bridgeAddress: () -> String? = { null },
 ) {
     private val accountless = accountlessKeys != null
     private val setting = if (accountless) "accountless_enabled" else KEY_ENABLED
@@ -152,9 +154,15 @@ class TailnetManager(
         }
     }
 
-    @Synchronized fun start(localServer: String = "127.0.0.1:47820") {
+    @Synchronized fun start(localServer: String? = null) {
         if (!available) { _state.value = TailnetState(TailnetState.Status.UNAVAILABLE); return }
         if (!enabled || process?.isAlive == true) return
+        val target = localServer ?: bridgeAddress()
+        if (target.isNullOrEmpty()) {
+            // No server is listening yet; the service starts the helper once its actual bridge port is bound.
+            _state.value = TailnetState(TailnetState.Status.OFF)
+            return
+        }
         val stateKey = try {
             stateKey
         } catch (error: Exception) {
@@ -171,7 +179,7 @@ class TailnetManager(
         val defaultRoute = connectivity?.activeNetwork?.let { connectivity.getLinkProperties(it)?.interfaceName }.orEmpty()
         val child = try {
             val command = mutableListOf(
-                helper.absolutePath, "-dir", dir.absolutePath, "-hostname", deviceName(), "-forward", localServer,
+                helper.absolutePath, "-dir", dir.absolutePath, "-hostname", deviceName(), "-forward", target,
                 "-default-interface", defaultRoute,
             )
             if (accountless) command.add("-accountless")
@@ -242,7 +250,7 @@ class TailnetManager(
                 else TailnetState(TailnetState.Status.ERROR, message = "stopped")
             }
             if (restartDelay > 0) Thread.sleep(restartDelay)
-            maintainConnection(localServer)
+            maintainConnection()
         }
     }
 
@@ -281,8 +289,16 @@ class TailnetManager(
     }
 
     /** Also covers a helper that failed to spawn and never had a reader to schedule a restart. */
-    @Synchronized internal fun maintainConnection(localServer: String = "127.0.0.1:47820") {
-        if (wanted && enabled && process?.isAlive != true && SystemClock.elapsedRealtime() >= nextStartAt) start(localServer)
+    @Synchronized internal fun maintainConnection(localServer: String? = null) {
+        if (wanted && enabled && process?.isAlive != true && SystemClock.elapsedRealtime() >= nextStartAt) {
+            start(localServer ?: bridgeAddress() ?: return)
+        }
+    }
+
+    /** Stops forwarding after the server closed; [enabled] stays the owner's choice for the next session. */
+    @Synchronized internal fun onBridgeClosed() {
+        wanted = false
+        stop()
     }
 
     @Synchronized fun stop() {
@@ -337,7 +353,7 @@ class TailnetManager(
             File(context.filesDir, stateDir).deleteRecursively()
             lastInterfaces = ""
             synchronized(this) {
-                if (enabled) start() else _state.value = TailnetState(TailnetState.Status.OFF)
+                if (enabled) start(bridgeAddress()) else _state.value = TailnetState(TailnetState.Status.OFF)
             }
         }
     }
