@@ -57,7 +57,12 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: brew install osslsigncode makensis protobuf
       - name: Build bundled EasyTier for Android
-        run: scripts/build-easytier-android.sh all
+        run: |
+          set -o pipefail
+          scripts/build-easytier-android.sh all > "$RUNNER_TEMP/easytier-build.log" 2>&1 || {
+            tail -n 60 "$RUNNER_TEMP/easytier-build.log" | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Prepare Android signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.DDREMOTE_KEYSTORE_BASE64 }}
