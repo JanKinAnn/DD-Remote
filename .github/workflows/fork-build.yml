@@ -80,7 +80,7 @@ jobs:
             printf '%s\n' "$sig" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "Missing v2 signature on $apk"; exit 1; }
             printf '%s\n' "$sig" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "Missing v3 signature on $apk"; exit 1; }
             echo "=== $role ($pkg) ==="
-            printf '%s\n' "$sig" | grep -E "Signer #1 certificate (DN|SHA-256 digest)"
+            printf '%s\n' "$sig"
           done
       - name: Upload packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
