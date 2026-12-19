@@ -68,7 +68,6 @@ fun SettingsScreen(
     val tailnet by app.tailnet.state.collectAsStateWithLifecycle()
     val accountless by app.accountless.state.collectAsStateWithLifecycle()
     val lan by app.lan.state.collectAsStateWithLifecycle()
-    val trustedEnvironment by app.trust.trustedEnvironment.collectAsStateWithLifecycle()
     // Every method that is on, so a phone reachable on the local network and across networks says both.
     val methodsOn = listOfNotNull(
         if (lan.enabled) stringResource(R.string.ui_settings_lan_label) else null,
@@ -111,25 +110,10 @@ fun SettingsScreen(
                     valueDot = connectionDot,
                     onClick = onOpenNetwork,
                 )
-            }
-            GroupTitle(stringResource(R.string.ui_settings_group_controls), Modifier.padding(top = 20.dp))
-            Card {
-                SettingRow(RemoteIcons.Apps, stringResource(R.string.ui_apps_row), value = appsScope(app), onClick = onOpenApps)
                 SettingDivider()
-                SettingRow(RemoteIcons.Lock, stringResource(R.string.ui_password_title), value = passwordState(app), onClick = onOpenPassword)
-                SettingDivider()
-                ListRow(
-                    stringResource(R.string.ui_trusted_env_title),
-                    stringResource(R.string.ui_trusted_env_desc),
-                    leading = { IconTile(RemoteIcons.Shield) },
-                ) {
-                    RemoteSwitch(trustedEnvironment, onCheckedChange = { app.trust.setTrustedEnvironment(it) })
-                }
-            }
-            if (trustedEnvironment) GroupFooter(stringResource(R.string.ui_trusted_env_warning), warning = true)
-            GroupTitle(stringResource(R.string.ui_settings_group_general), Modifier.padding(top = 20.dp))
-            Card {
-                SettingRow(RemoteIcons.Network, stringResource(R.string.ui_easytier_title),
+                SettingRow(
+                    RemoteIcons.Globe,
+                    stringResource(R.string.ui_easytier_title),
                     value = stringResource(
                         when (etState.status) {
                             "running" -> R.string.ui_easytier_status_running
@@ -139,8 +123,17 @@ fun SettingsScreen(
                             else -> R.string.ui_easytier_status_stopped
                         }
                     ),
-                    onClick = onOpenEasyTier)
+                    onClick = onOpenEasyTier,
+                )
+            }
+            GroupTitle(stringResource(R.string.ui_settings_group_controls), Modifier.padding(top = 20.dp))
+            Card {
+                SettingRow(RemoteIcons.Apps, stringResource(R.string.ui_apps_row), value = appsScope(app), onClick = onOpenApps)
                 SettingDivider()
+                SettingRow(RemoteIcons.Lock, stringResource(R.string.ui_password_title), value = passwordState(app), onClick = onOpenPassword)
+            }
+            GroupTitle(stringResource(R.string.ui_settings_group_general), Modifier.padding(top = 20.dp))
+            Card {
                 SettingRow(RemoteIcons.Languages, stringResource(R.string.ui_language_title), value = languageLabel(currentLangTag), onClick = onOpenLanguage)
                 SettingDivider()
                 SettingRow(

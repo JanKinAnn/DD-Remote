@@ -588,7 +588,8 @@ button{cursor:pointer}
 
 @keyframes pop-up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-/* Android immersive landscape: the remote picture takes the whole screen above the gesture area. */
-html.immersive-landscape #navbar{display:none}
-html.immersive-landscape .workspace{--bar:0px}
-html.immersive-landscape .stage{padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Auto landscape on an Android controller: fill the area above the control bar, while the system status bar
+   and our own bottom bar stay visible (no immersive full screen). */
+:root.mobile-edge.auto-landscape .stage{margin:var(--safe-top) var(--safe-right) 0 var(--safe-left)}
+:root.mobile-edge.auto-landscape .screen{border-radius:0}
+:root.mobile-edge.auto-landscape #video-canvas{object-fit:fill}

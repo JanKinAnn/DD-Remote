@@ -509,11 +509,11 @@
     <string name="ui_setup_split_input">Enter the 6-digit code in DD-Remote.</string>
     <string name="ui_setup_tile_place">Edit Quick Settings and add the pairing tile for DD-Remote.</string>
     <string name="ui_setup_tile_input">Pull down Quick Settings, tap the pairing tile, and enter the code.</string>
-    <string name="ui_setup_connection_desc">Choose a method. You can change it later in Settings.</string>
+    <string name="ui_setup_connection_desc">Automatic by default: local network direct first, then cross-network fallback. You can change it later in Settings.</string>
     <string name="ui_setup_connection_on">On</string>
     <string name="ui_setup_connection_off">Off</string>
     <string name="ui_setup_connection_skip_note">Same Wi‑Fi only? Set up cross-network access later.</string>
-    <string name="ui_setup_lan_desc">Scan on the same Wi‑Fi. No login needed.</string>
+    <string name="ui_setup_lan_desc">On by default: connect automatically on the same Wi‑Fi. No login needed.</string>
     <string name="ui_setup_lan_unavailable">Connect to Wi‑Fi before enabling local access.</string>
     <string name="ui_setup_tailscale_title">Tailscale account</string>
     <string name="ui_setup_tailscale_desc">Use the same account on both devices.</string>
@@ -542,6 +542,7 @@
     <string name="ui_easytier_desc">Reach this device through an EasyTier network after LAN direct fails</string>
     <string name="ui_easytier_enable">Enable EasyTier</string>
     <string name="ui_easytier_hint">No TUN is created. Multi-threading is automatic; KCP proxy, QUIC proxy and private mode are on. Each connection tries the local network first and falls back to EasyTier; only one side needs EasyTier to reach the other through a node or server. The network name and secret must match the controller.</string>
+    <string name="ui_easytier_config_title">Network settings</string>
     <string name="ui_easytier_name">Network name</string>
     <string name="ui_easytier_secret">Network secret</string>
     <string name="ui_easytier_secret_keep">Network secret (leave blank to keep saved)</string>

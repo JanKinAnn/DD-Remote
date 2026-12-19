@@ -59,7 +59,11 @@ class Sessions(private val app: RemoteApp) {
         _enabled.value = on
         _problem.value = null
         if (on) {
-            if (newlyEnabled) requestBatteryExemption()
+            if (newlyEnabled) {
+                // Turning remote on defaults to automatic connection: local network on, cross-network tunnels fallback.
+                app.lan.setEnabled(true)
+                requestBatteryExemption()
+            }
             // Tunnel helpers start from RemoteService after its server binds the actual bridge port.
             nextTryAt = 0L
             failures = 0

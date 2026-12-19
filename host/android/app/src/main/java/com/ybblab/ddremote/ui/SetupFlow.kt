@@ -295,6 +295,10 @@ fun ConnectionSetupScreen(app: RemoteApp, onBack: () -> Unit, onNext: () -> Unit
     val accountless by app.accountless.state.collectAsStateWithLifecycle()
     var betaEnabled by rememberSaveable { mutableStateOf(app.accountless.enabled) }
     var lanUnavailable by rememberSaveable { mutableStateOf(false) }
+    // Automatic connection is the default: LAN direct is enabled as soon as this step opens.
+    LaunchedEffect(Unit) {
+        if (!app.lan.state.value.enabled) app.lan.setEnabled(true)
+    }
     val goBack = { if (selected != null) selected = null else onBack() }
     BackHandler(enabled = selected != null) { selected = null }
     val running = tailnet.status == TailnetState.Status.RUNNING

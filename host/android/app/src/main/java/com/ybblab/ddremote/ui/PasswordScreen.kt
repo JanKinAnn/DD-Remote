@@ -57,6 +57,7 @@ fun PasswordScreen(app: RemoteApp, onBack: () -> Unit, setup: Boolean = false, o
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val set by app.lock.isSet.collectAsStateWithLifecycle()
+    val trustedEnvironment by app.trust.trustedEnvironment.collectAsStateWithLifecycle()
     var entry by remember { mutableStateOf<PasswordEntryMode?>(null) }
     var phase by remember { mutableStateOf(PasswordSavePhase.IDLE) }
     var saveFailed by remember { mutableStateOf(false) }
@@ -150,8 +151,17 @@ fun PasswordScreen(app: RemoteApp, onBack: () -> Unit, setup: Boolean = false, o
                 Card {
                     SettingRow(RemoteIcons.Lock, stringResource(if (set) R.string.ui_password_change else R.string.ui_password_new_title),
                         onClick = editPassword) { Chevron() }
+                    SettingDivider()
+                    ListRow(
+                        stringResource(R.string.ui_trusted_env_title),
+                        stringResource(R.string.ui_trusted_env_desc),
+                        leading = { IconTile(RemoteIcons.Shield) },
+                    ) {
+                        RemoteSwitch(trustedEnvironment, onCheckedChange = { app.trust.setTrustedEnvironment(it) })
+                    }
                 }
-                GroupFooter(stringResource(R.string.ui_password_note))
+                if (trustedEnvironment) GroupFooter(stringResource(R.string.ui_trusted_env_warning), warning = true)
+                else GroupFooter(stringResource(R.string.ui_password_note))
             }
             if (setup) SetupGroupTitle(stringResource(R.string.ui_password_rules_title))
             else GroupTitle(stringResource(R.string.ui_password_rules_title), Modifier.padding(top = 24.dp))

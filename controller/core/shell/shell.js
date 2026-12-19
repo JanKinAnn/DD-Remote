@@ -107,9 +107,9 @@
       auto: '跟随系统',
       language: '语言', langFoot: '同步应用到菜单栏、设备列表与远程控制画面。',
       securityTitle: '安全与已信任设备', shortcutsTitle: '操作与快捷键',
-      groupAccount: '账号与安全', groupGeneral: '通用',
-      easytierTitle: 'EasyTier 组网', easytierEnable: '启用 EasyTier', easytierHint: '开启后先尝试局域网直连，失败再回退到 EasyTier；两端可只开一端。',
-      easytierName: '网络名称', easytierSecret: '网络密钥', easytierSecretKeep: '留空保留已保存密钥', easytierPeers: '节点 / 服务器（每行一个，默认端口 11010）',
+      groupAccount: '账号与安全', groupNetwork: '网络', groupGeneral: '通用',
+      easytierTitle: 'EasyTier 组网', easytierRowHint: '优先局域网直连，失败后回退 EasyTier', easytierEnable: '启用 EasyTier', easytierHint: '开启后先尝试局域网直连，失败再回退到 EasyTier；两端可只开一端。',
+      easytierConfigTitle: '网络配置', easytierStatusTitle: '运行状态', easytierName: '网络名称', easytierSecret: '网络密钥', easytierSecretKeep: '留空保留已保存密钥', easytierSecretShow: '显示网络密钥', easytierSecretHide: '隐藏网络密钥', easytierPeers: '节点 / 服务器（每行一个，默认端口 11010）',
       easytierSave: '保存并应用', easytierSaved: '已保存', easytierState: { stopped: '已停止', starting: '启动中', running: '运行中', error: '启动失败', unavailable: 'EasyTier 不可用' },
       easytierMissing: '当前安装包不包含 EasyTier 组件。', easytierBusy: '无法连接到本地核心。',
       updateCheck: '检查更新', updateAuto: '自动检查更新', updateLater: '稍后', updateClose: '关闭',
@@ -293,9 +293,9 @@
       auto: 'Follow system',
       language: 'Language', langFoot: 'Syncs across the menu bar, device list, and remote screen controls.',
       securityTitle: 'Security & trusted devices', shortcutsTitle: 'Controls & shortcuts',
-      groupAccount: 'Account & security', groupGeneral: 'General',
-      easytierTitle: 'EasyTier network', easytierEnable: 'Enable EasyTier', easytierHint: 'When enabled, LAN direct is tried first and EasyTier is used as fallback; either side may run it alone.',
-      easytierName: 'Network name', easytierSecret: 'Network secret', easytierSecretKeep: 'Leave blank to keep the saved secret', easytierPeers: 'Nodes / servers (one per line, default port 11010)',
+      groupAccount: 'Account & security', groupNetwork: 'Network', groupGeneral: 'General',
+      easytierTitle: 'EasyTier network', easytierRowHint: 'LAN direct first, EasyTier fallback', easytierEnable: 'Enable EasyTier', easytierHint: 'When enabled, LAN direct is tried first and EasyTier is used as fallback; either side may run it alone.',
+      easytierConfigTitle: 'Network settings', easytierStatusTitle: 'Status', easytierName: 'Network name', easytierSecret: 'Network secret', easytierSecretKeep: 'Leave blank to keep the saved secret', easytierSecretShow: 'Show network secret', easytierSecretHide: 'Hide network secret', easytierPeers: 'Nodes / servers (one per line, default port 11010)',
       easytierSave: 'Save & apply', easytierSaved: 'Saved', easytierState: { stopped: 'Stopped', starting: 'Starting', running: 'Running', error: 'Failed', unavailable: 'EasyTier unavailable' },
       easytierMissing: 'This package does not include the EasyTier component.', easytierBusy: 'Cannot reach the local core.',
       updateCheck: 'Check for updates', updateAuto: 'Automatically check for updates', updateLater: 'Later', updateClose: 'Close',
@@ -1001,6 +1001,8 @@
     const errorCodes = { easytier_missing: T.easytierMissing };
     const detail = status.lastError ? (errorCodes[status.lastError] || status.lastError) : '';
     $('easytier-status').textContent = (T.easytierState[st] || st) + (detail ? ' · ' + detail : '');
+    const dot = $('easytier-status-dot');
+    if (dot) dot.className = 'et-status-dot ' + st;
   }
   async function loadEasyTier() {
     $('easytier-saved').textContent = '';
@@ -1029,6 +1031,7 @@
       root: T.settings,
       language: T.language,
       security: T.securityTitle,
+      easytier: T.easytierTitle,
       about: T.aboutTitle,
       shortcuts: T.shortcutsTitle,
       privacy: T.privacyTitle,
@@ -1103,6 +1106,10 @@
     $('prefs-title').focus({ preventScroll: true });
     if (prefsPage === 'security') loadPins();
     if (prefsPage === 'easytier') loadEasyTier();
+    else {
+      const secret = $('easytier-secret'), eye = $('easytier-secret-eye');
+      if (secret && eye) { secret.type = 'password'; eye.setAttribute('aria-pressed', 'false'); }
+    }
     if (prefsPage === 'about') loadLocalDevice();
     if (prefsPage === 'licenses') loadLicenses();
   }
@@ -1313,10 +1320,6 @@
     orientationCapable = enabled === true;
     if (helloed) postToFrame({ type: 'orientation_capability', enabled: orientationCapable });
   };
-  function setImmersiveLandscape(on) {
-    document.documentElement.classList.toggle('immersive-landscape', !!on);
-    if (helloed) postToFrame({ type: 'immersive_landscape', on: !!on });
-  }
   window.ddNativeInput = input => {
     if (helloed && input && typeof input === 'object') postToFrame({ ...input, type: 'native_input' });
   };
@@ -1566,8 +1569,7 @@
       case 'language': applyLanguage(m.lang || '', false); tellHost({ type: 'language', lang: resolveLang(langPref), pref: langPref }); break;
       case 'orientation': {
         const value = ['landscape', 'portrait', 'restore'].includes(m.value) ? m.value : 'restore';
-        if (!orientationCapable) { setImmersiveLandscape(false); break; }
-        setImmersiveLandscape(value === 'landscape');
+        if (!orientationCapable) break;
         tellHost({ type: 'view_orientation', value });
         break;
       }
@@ -1592,7 +1594,7 @@
     }
   });
 
-  window.ddShowPhones = () => { setImmersiveLandscape(false); showRemote(false); };
+  window.ddShowPhones = () => { showRemote(false); };
   window.ddOpenSettings = () => {
     if (current && helloed) postToFrame({ type: 'open_settings' });
     else togglePrefs(true, 'root');
@@ -2148,6 +2150,12 @@
   $('easytier-enabled')?.addEventListener('click', e => {
     const btn = e.currentTarget;
     btn.setAttribute('aria-checked', String(btn.getAttribute('aria-checked') !== 'true'));
+  });
+  $('easytier-secret-eye')?.addEventListener('click', e => {
+    const btn = e.currentTarget, input = $('easytier-secret'), show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? T.easytierSecretHide : T.easytierSecretShow);
   });
   $('open-security')?.addEventListener('click', () => showPrefsPage('security'));
   $('open-about')?.addEventListener('click', () => showPrefsPage('about'));

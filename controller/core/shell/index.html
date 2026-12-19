@@ -306,17 +306,23 @@
       </section>
 
       <section class="pgroup">
+        <h3 class="g-title" data-t="groupNetwork">Network</h3>
+        <div class="card">
+          <button id="open-easytier" class="row" type="button">
+            <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
+            <span class="text"><span class="t-body" data-t="easytierTitle">EasyTier network</span><span class="t-small" data-t="easytierRowHint">LAN direct first, EasyTier fallback</span></span>
+            <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="pgroup">
         <h3 class="g-title" data-t="groupGeneral">General</h3>
         <div class="card">
           <button id="open-language" class="row" type="button">
             <span class="tile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 0 0 18 14 14 0 0 0 0-18M3 12h18"/></svg></span>
             <span class="text"><span class="t-body" data-t="language">Language</span></span>
             <span id="pref-language-val" class="value"></span>
-            <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-          </button>
-          <button id="open-easytier" class="row" type="button">
-            <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
-            <span class="text"><span class="t-body" data-t="easytierTitle">EasyTier network</span></span>
             <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
           </button>
           <button id="open-about" class="row" type="button">
@@ -342,32 +348,55 @@
     </div>
 
     <div id="prefs-easytier" class="prefs-body" hidden>
-      <form id="easytier-form" class="pgroup" autocomplete="off" onsubmit="return false">
-        <div class="card">
-          <button id="easytier-enabled" class="row" role="switch" aria-checked="false" type="button">
-            <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
-            <span class="text"><span class="t-body" data-t="easytierEnable">Enable EasyTier</span></span>
-            <span class="switch" aria-hidden="true"></span>
-          </button>
-        </div>
-        <p class="g-foot" data-t="easytierHint"></p>
-        <label class="pgroup">
-          <h3 class="g-title" data-t="easytierName">Network name</h3>
-          <input id="easytier-name" class="field" maxlength="64" autocomplete="off" spellcheck="false">
-        </label>
-        <label class="pgroup">
-          <h3 class="g-title" data-t="easytierSecret">Network secret</h3>
-          <input id="easytier-secret" class="field" type="password" maxlength="128" autocomplete="new-password" spellcheck="false">
-        </label>
-        <label class="pgroup">
-          <h3 class="g-title" data-t="easytierPeers">Nodes / servers</h3>
-          <textarea id="easytier-peers" class="field" rows="4" maxlength="2048" autocomplete="off" spellcheck="false"></textarea>
-        </label>
-        <div class="update-actions">
+      <form id="easytier-form" autocomplete="off" onsubmit="return false">
+        <section class="pgroup">
+          <div class="card">
+            <button id="easytier-enabled" class="row" role="switch" aria-checked="false" type="button">
+              <span class="tile"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.4-4M8.2 13.2l7.4 4"/></svg></span>
+              <span class="text"><span class="t-body" data-t="easytierEnable">Enable EasyTier</span></span>
+              <span class="switch" aria-hidden="true"></span>
+            </button>
+          </div>
+          <p class="g-foot" data-t="easytierHint"></p>
+        </section>
+
+        <section class="pgroup">
+          <h3 class="g-title" data-t="easytierConfigTitle">Network settings</h3>
+          <div class="card et-fields">
+            <div class="et-field">
+              <label class="et-label" for="easytier-name" data-t="easytierName">Network name</label>
+              <input id="easytier-name" class="et-input" maxlength="64" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="et-field">
+              <label class="et-label" for="easytier-secret" data-t="easytierSecret">Network secret</label>
+              <div class="et-secret-wrap">
+                <input id="easytier-secret" class="et-input" type="password" maxlength="128" autocomplete="new-password" spellcheck="false">
+                <button id="easytier-secret-eye" class="field-eye" type="button" aria-pressed="false" aria-label="Show network secret" data-t-aria="easytierSecretShow">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="et-field">
+              <label class="et-label" for="easytier-peers" data-t="easytierPeers">Nodes / servers</label>
+              <textarea id="easytier-peers" class="et-input et-textarea" rows="4" maxlength="2048" autocomplete="off" spellcheck="false"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <div class="et-actions">
           <button class="btn primary" type="submit" data-t="easytierSave">Save &amp; apply</button>
         </div>
-        <p id="easytier-status" class="t-small" role="status"></p>
-        <p id="easytier-saved" class="t-small muted" role="status"></p>
+        <p id="easytier-saved" class="et-saved" role="status"></p>
+
+        <section class="pgroup">
+          <h3 class="g-title" data-t="easytierStatusTitle">Status</h3>
+          <div class="card">
+            <div class="row no-tile et-status-row">
+              <span id="easytier-status-dot" class="et-status-dot" aria-hidden="true"></span>
+              <span class="text"><span id="easytier-status" class="t-body" role="status">Stopped</span></span>
+            </div>
+          </div>
+        </section>
       </form>
     </div>
 

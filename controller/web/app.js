@@ -66,7 +66,7 @@
       fitScreen: '适配本机屏幕', fitNote: '虚拟屏幕跟随这台设备的屏幕形状和大小，画面铺满底栏以上的区域；旋转这台设备时一起旋转。',
       landscapeNote: '横屏按常见平板规格（16:10，最小宽度 800dp）显示，应用会使用大屏布局。部分应用只在启动时读取布局，切换后如未生效，可在任务管理中关闭再打开。',
       orientation: '方向', portrait: '竖屏', landscape: '横屏', apply: '应用',
-      autoOrientation: '跟随应用自动横屏', autoOrientationNote: '控制画面随前景应用自动切换横竖屏。手机自动横屏并进入沉浸全屏；电脑和 Mac 只调整画面比例，不全屏。关闭后保持你手动设置的固定分辨率。',
+      autoOrientation: '跟随应用自动横屏', autoOrientationNote: '控制画面随前景应用自动切换横竖屏，并按控制端可用区域自动铺满；不隐藏状态栏和底部控制栏，不进入沉浸式全屏。电脑和 Mac 只调整画面比例。关闭后保持你手动设置的固定分辨率。',
       wallpaper: '虚拟桌面', wpTitle: '壁纸', homeLayout: '布局', homeGrid: '图标', homeList: '列表', homeMore: '更多应用',
       homeLayoutFoot: '列表按 A 到 Z 排列全部应用，类似应用资源库。只影响这台控制端上的桌面。', wallpaperNote: '显示在 Android 设备的独立虚拟桌面上。',
       wpCobalt: '澄蓝', wpObsidian: '曜石', wpAurora: '极光', wpIris: '暮紫', wpSunset: '晚霞', wpGlacier: '冰川',
@@ -157,7 +157,7 @@
       fitScreen: 'Fit this screen', fitNote: "The virtual screen takes this device's screen shape and size, so the picture fills the space above the bar and turns when this device turns.",
       landscapeNote: 'Landscape uses common tablet sizes (16:10, 800dp smallest width), so apps show their large-screen layouts. Apps that read the layout only at launch switch after you close and reopen them from Task manager.',
       orientation: 'Orientation', portrait: 'Portrait', landscape: 'Landscape', apply: 'Apply',
-      autoOrientation: 'Rotate with apps', autoOrientationNote: 'Turns the remote picture to match the foreground app. Phones go immersive landscape; computers and Macs only change the picture shape, never full screen. Turn off to keep a manual fixed resolution.',
+      autoOrientation: 'Rotate with apps', autoOrientationNote: 'Rotates the remote picture with the foreground app and fills the controller area, keeping the status bar and bottom controls visible instead of entering immersive full screen. Computers and Macs only reshape the picture. Turn off to keep a manual fixed resolution.',
       wallpaper: 'Virtual desktop', wpTitle: 'Wallpaper', homeLayout: 'Layout', homeGrid: 'Icons', homeList: 'List', homeMore: 'More apps',
       homeLayoutFoot: 'List shows every app A to Z, like an app library. Applies to the desktop on this controller.', wallpaperNote: "Shown on the Android device's separate virtual home screen.",
       wpCobalt: 'Cobalt', wpObsidian: 'Obsidian', wpAurora: 'Aurora', wpIris: 'Iris', wpSunset: 'Sunset', wpGlacier: 'Glacier',
@@ -981,9 +981,7 @@
   }
 
   function closeTransport() {
-    clearAutoPending();
-    if (autoLastOrientation) { autoLastOrientation = ''; tellNativeOrientation('restore'); }
-    autoBaseline = null;
+    resetAutoSession();
     previewRequest?.abort();
     previewRequest = null;
     lastPreviewAt = -Infinity;
@@ -2218,8 +2216,15 @@
   $('back').addEventListener('click', () => sendWsOrRest({ type: 'key', key: 4 }, 'key', { key: 4 }));
   $('home').addEventListener('click', () => sendWsOrRest({ type: 'key', key: 3 }, 'key', { key: 3 }));
   function point(event) {
-    // The picture keeps its aspect ratio inside the frame, so map from the picture, not from the frame.
     const box = screen.getBoundingClientRect();
+    // Auto landscape stretches the matched-size picture over the stage; other modes keep its aspect ratio
+    // inside the frame (contain), so map from the picture there, not from the frame.
+    if (edgeToEdge && document.documentElement.classList.contains('auto-landscape') && !canvas.hidden) {
+      return {
+        x: Math.max(0, Math.min(displayW - 1, Math.floor((event.clientX - box.left) * displayW / box.width))),
+        y: Math.max(0, Math.min(displayH - 1, Math.floor((event.clientY - box.top) * displayH / box.height)))
+      };
+    }
     const aspect = edgeToEdge && !canvas.hidden && canvas.height > 0 ? canvas.width / canvas.height : displayW / displayH;
     const w = Math.min(box.width, box.height * aspect), h = w / aspect;
     if (!(w > 0) || !(h > 0)) return { x: 0, y: 0 };
@@ -2856,7 +2861,8 @@
     sendDisplay(size.w, size.h, size.dpi);
   }
   function scheduleFit() {
-    if (!fitScreen || autoOrientation) return;
+    if (autoOrientation) { scheduleAutoFit(); return; }
+    if (!fitScreen) return;
     clearTimeout(fitTimer);
     fitTimer = setTimeout(applyFit, 350);
   }
@@ -2919,7 +2925,11 @@
   let autoBaseline = null; // { w, h, dpi, fit } from before the first automatic temporary resize
   let autoLastOrientation = '';
   let autoPendingOrientation = '';
+  let autoOrientationTarget = '';
+  let autoFitAsked = '';
+  let autoFitTimer = 0;
   let orientationTimer = 0;
+  let orientationCapable = false;
 
   function updateAutoOrientationButton() {
     const btn = $('auto-orientation');
@@ -2947,31 +2957,65 @@
       applyAutoOrientation(autoPendingOrientation);
     }, 420);
   }
+  // Auto orientation sizes the remote display to the controller's available area (the stage above our own
+  // control bar), so the picture fills the screen without letterboxing. The controller rotates on Android
+  // while its status bar and control bar stay visible; desktop shells keep their window and only reshape.
   function autoTargetSize(target) {
-    if (!autoBaseline) return null;
-    const w = evenInt(autoBaseline.w), h = evenInt(autoBaseline.h);
-    if (w < 2 || h < 2) return null;
-    const long = Math.max(w, h), short = Math.min(w, h);
-    return target === 'landscape' ? { w: long, h: short, dpi: autoBaseline.dpi || displayDpi || 0 }
-      : { w: short, h: long, dpi: autoBaseline.dpi || displayDpi || 0 };
+    if (!phone || !stage) return null;
+    const box = stage.getBoundingClientRect();
+    const cssShort = Math.min(box.width, box.height), cssLong = Math.max(box.width, box.height);
+    if (cssShort < 120) return null;
+    // On an Android controller the Activity rotates asynchronously; wait until the stage really has the
+    // requested orientation before asking the host for a new size.
+    if (orientationCapable && ((target === 'landscape') !== (box.width >= box.height))) return null;
+    let short = Math.min(phone.w, phone.h, Math.round(cssShort * (window.devicePixelRatio || 1)));
+    let long = short * cssLong / cssShort;
+    const scale = Math.min(1, 3840 / long, Math.sqrt(4_600_000 / (short * long)));
+    short = evenInt(short * scale); long = evenInt(long * scale);
+    if (short < 360) return null;
+    const dpi = Math.max(120, Math.min(640, Math.round(short * 160 / cssShort)));
+    return target === 'landscape' ? { w: long, h: short, dpi } : { w: short, h: long, dpi };
+  }
+  function applyAutoFit() {
+    if (!autoOrientation || !live() || workspace.hidden || keyboardInset > 0) return;
+    const target = autoOrientationTarget || (orientationHint === 'landscape' ? 'landscape' : 'portrait');
+    const size = autoTargetSize(target);
+    if (!size) return;
+    const same = Math.abs(displayW - size.w) <= 2 && Math.abs(displayH - size.h) <= 2
+      && (!displayDpi || Math.abs(displayDpi - size.dpi) <= 4);
+    if (same) return;
+    // Ask once per shape, so a refused size does not start a tug of war.
+    const key = `${size.w}x${size.h}@${size.dpi}`;
+    if (key === autoFitAsked) return;
+    autoFitAsked = key;
+    sendDisplay(size.w, size.h, size.dpi, true);
+  }
+  function scheduleAutoFit() {
+    if (!autoOrientation) return;
+    clearTimeout(autoFitTimer);
+    autoFitTimer = setTimeout(() => { autoFitTimer = 0; applyAutoFit(); }, 200);
   }
   function applyAutoOrientation(target) {
     if (!live() || !autoOrientation || (target !== 'landscape' && target !== 'portrait')) return;
     if (!autoBaseline) autoBaseline = { w: displayW, h: displayH, dpi: displayDpi || 0, fit: fitScreen };
-    const size = autoTargetSize(target);
-    if (!size) return;
     autoLastOrientation = target;
     autoPendingOrientation = '';
+    autoOrientationTarget = target;
+    document.documentElement.classList.toggle('auto-landscape', target === 'landscape');
     tellNativeOrientation(target);
-    const matches = (displayW > displayH) === (target === 'landscape')
-      && Math.abs(displayW - size.w) <= 2 && Math.abs(displayH - size.h) <= 2
-      && (!size.dpi || Math.abs((displayDpi || 0) - size.dpi) <= 4);
-    if (!matches) sendDisplay(size.w, size.h, size.dpi, true);
+    scheduleAutoFit();
   }
   function clearAutoPending() {
     clearTimeout(orientationTimer);
     orientationTimer = 0;
+    clearTimeout(autoFitTimer);
+    autoFitTimer = 0;
     autoPendingOrientation = '';
+  }
+  function leaveAutoOrientation() {
+    autoOrientationTarget = '';
+    autoFitAsked = '';
+    document.documentElement.classList.remove('auto-landscape');
   }
   function setAutoOrientation(enabled, restore = true) {
     enabled = !!enabled;
@@ -2983,6 +3027,7 @@
     if (!enabled) {
       clearAutoPending();
       tellNativeOrientation('restore');
+      leaveAutoOrientation();
       const baseline = autoBaseline;
       autoBaseline = null;
       autoLastOrientation = '';
@@ -3000,6 +3045,8 @@
         autoPendingOrientation = target;
         clearTimeout(orientationTimer);
         orientationTimer = setTimeout(() => { orientationTimer = 0; applyAutoOrientation(target); }, 420);
+      } else {
+        scheduleAutoFit();
       }
     }
   }
@@ -3012,6 +3059,7 @@
     autoBaseline = null;
     autoLastOrientation = '';
     tellNativeOrientation('restore');
+    leaveAutoOrientation();
     updateAutoOrientationButton();
   }
   updateAutoOrientationButton();
@@ -3024,6 +3072,7 @@
     orientationHint = 'unknown';
     autoBaseline = null;
     autoLastOrientation = '';
+    leaveAutoOrientation();
     tellNativeOrientation('restore');
     updateAutoOrientationButton();
   }
@@ -3547,6 +3596,7 @@
     }
     refreshEdgeColors();
     updateStatusBar();
+    scheduleFit();
   }
 
   function acceptParentMessage(e) {
@@ -3580,7 +3630,7 @@
     if (e.data.type === 'network_changed') { pathChanged(true); return; }
     if (e.data.type === 'route_changed') { relink(); return; }
     if (e.data.type === 'safe_area') { setSafeArea(e.data); return; }
-    if (e.data.type === 'immersive_landscape') { document.documentElement.classList.toggle('immersive-landscape', e.data.on === true); return; }
+    if (e.data.type === 'orientation_capability') { orientationCapable = e.data.enabled === true; scheduleFit(); return; }
     if (e.data.type === 'native_keyboard_ready') { nativeKeyboard = true; return; }
     if (e.data.type === 'native_input') { if (nativeKeyboard) onNativeInput(e.data); return; }
     if (e.data.type === 'phone_pin') { setServerPin(e.data.pin || ''); return; }

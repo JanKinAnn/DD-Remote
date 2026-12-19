@@ -79,7 +79,8 @@ final class VirtualDisplayController {
     private static final int INJECT_MAX_ATTEMPTS = 4;
     private static final long INJECT_RETRY_MS = 120L;
     /** Long enough for an app to start drawing its answer to Back. */
-    private static final long BACK_SETTLE_MS = 600L;
+    /** After BACK, give a loading page time to draw before treating the press as a no-op. */
+    private static final long BACK_SETTLE_MS = 1200L;
     private static final long STREAM_MIN_INTERVAL_MS = 33L; // ~30 fps cap
     private static final int STREAM_JPEG_QUALITY = 72;
 
@@ -846,10 +847,29 @@ final class VirtualDisplayController {
         if (getDisplayId() <= Display.DEFAULT_DISPLAY) return false;
         Surface surface = captureSurface();
         boolean lostSurface = surface == null || !surface.isValid();
-        boolean sleeping = (streamEnabled || h264StreamEnabled)
-                && isDisplayPaused() && hasIndependentDisplayGroup();
-        if (!lostSurface && !sleeping) return true;
+        boolean active = streamEnabled || h264StreamEnabled;
+        boolean independent = hasIndependentDisplayGroup();
+        boolean paused = isDisplayPaused();
         long now = SystemClock.uptimeMillis();
+        boolean needsWake = false;
+        if (active && independent) {
+            try {
+                Object pm = resolveContext().getSystemService(Context.POWER_SERVICE);
+                if (isDisplayInteractive(pm)) {
+                    // The old 10-minute timeout was never renewed on a healthy stream, so the display group fell asleep
+                    // mid-session. Refresh the per-display wake lock on every health poll instead.
+                    refreshWakeLock(pm);
+                    lastInteractiveAtMs = now;
+                    if (!lostSurface) return true;
+                } else {
+                    needsWake = true;
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "display health check failed: " + safeMessage(t));
+            }
+        }
+        boolean sleeping = active && independent && (paused || needsWake);
+        if (!lostSurface && !sleeping) return true;
         if (now - lastSurfaceRecoveryAtMs < SURFACE_RECOVERY_INTERVAL_MS) return !lostSurface;
         return keepSurfaceAttached("capture recovery", sleeping);
     }
@@ -922,6 +942,19 @@ final class VirtualDisplayController {
     }
 
     boolean launchHome() throws Exception {
+        int id = getDisplayId();
+        if (id <= Display.DEFAULT_DISPLAY) throw new IllegalStateException("virtual display unavailable");
+        if (!keepDisplayInteractive("home")) throw new IllegalStateException("virtual display is not interactive");
+        // Reuse the home task already on the display when possible: spawning `am start` takes up to 8 seconds and
+        // used to hold the controller's main lock, making Home and every following tap feel frozen.
+        try {
+            if (DisplayContentInspector.moveHomeTaskToFront(id, HOME)) {
+                lastLaunchedComponent = HOME.flattenToShortString();
+                return true;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "could not bring the home task to the front", t);
+        }
         return launchActivity(HOME);
     }
 
@@ -942,7 +975,7 @@ final class VirtualDisplayController {
                 "-n", component.flattenToString())
                 .redirectErrorStream(true)
                 .start();
-        if (!process.waitFor(8, TimeUnit.SECONDS)) {
+        if (!process.waitFor(4, TimeUnit.SECONDS)) {
             process.destroyForcibly();
             throw new IllegalStateException("Android activity launch timed out");
         }
@@ -1581,7 +1614,13 @@ final class VirtualDisplayController {
                 }
             }
             if (wakeLock != null) {
-                wakeLock.getClass().getMethod("acquire", long.class).invoke(wakeLock, WAKE_LOCK_TIMEOUT_MS);
+                // Hold the per-display wake lock for as long as the stream is active (no finite timeout that expires
+                // during a long locked-screen session and lets the virtual display group sleep).
+                try {
+                    wakeLock.getClass().getMethod("acquire").invoke(wakeLock);
+                } catch (NoSuchMethodException missing) {
+                    wakeLock.getClass().getMethod("acquire", long.class).invoke(wakeLock, WAKE_LOCK_TIMEOUT_MS);
+                }
             }
         } catch (Throwable ignored) {
             wakeLock = null;

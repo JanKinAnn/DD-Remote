@@ -8,6 +8,16 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.4]
+
+- **Automatic landscape reworked:** automatic mode now sizes the remote display to the controller's available area so the picture fills it. Android controllers only rotate the UI and picture and no longer enter immersive full screen or hide the system status bar and bottom control bar; desktop controllers also fill the available area.
+- **Settings UI reworked:** the host's EasyTier entry moved into the Connection & access group, and network settings now use the same cards and inputs as the access-password page, with the secret hidden by default and a show/hide toggle. The controller's EasyTier settings moved to its own Network group with consistent inputs, button and status styling.
+- **Fixed frozen picture, unresponsive Home and LAN latency spikes after screen lock:** the host now declares Wi-Fi low-latency/high-performance lock permissions and keeps those locks held across screen-off transitions, preventing Wi-Fi power-save latency spikes. The virtual display wake lock no longer expires after 10 minutes and is renewed on each health check with automatic wake recovery. Home reuses the existing home task instead of blocking on a launch command, and the automatic back-to-home fallback waits longer so slow-loading pages are not misread as an unresponsive Back.
+- **Automatic connection by default:** turning remote control on now enables LAN access by default; LAN direct is tried first, with automatic fallback to EasyTier or configured cross-network methods.
+- The lock-screen issue is fixed through the Wi-Fi and virtual-display keep-alive root causes rather than storing or typing the system lock-screen password (secure keyguards cannot stay unlocked while the screen is off, and behavior varies by vendor).
+
+When upgrading from 0.3.3, update both the host and controller apps. The host requires Android 13 or later and supports 64-bit `arm64-v8a` and `x86_64`. Self-signed Windows and macOS installers may trigger system warnings, and the macOS installer has not been notarized by Apple.
+
 ## [0.3.3]
 
 - **New pairing flow:** The 6-digit pairing code is removed. The host pairing page shows its actual `IP:port` and a QR code valid for 5 minutes. The controller scans the code or enters the IP and port manually, verifies the complete TLS certificate fingerprint, and enters the host access password once; after pairing, connections no longer ask for the password. A setting allows password-free pairing inside a trusted environment.

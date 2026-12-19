@@ -59,6 +59,7 @@ internal class LanAccess(private val context: Context) {
     private var chosen: Network? = null
     private var approvedNetwork: Fingerprint? = null
     private var blocked = false
+    private var wanted = false
     private var server: RemoteHttpServer? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var binding: Pair<Inet4Address, IpPrefix>? = null
@@ -72,6 +73,8 @@ internal class LanAccess(private val context: Context) {
             override fun onAvailable(network: Network) {
                 if (chosen == null && approvedNetwork != null) {
                     manager.getLinkProperties(network)?.let { tryReattach(network, it) }
+                } else if (chosen == null && wanted) {
+                    setEnabled(true)
                 }
             }
 
@@ -128,6 +131,7 @@ internal class LanAccess(private val context: Context) {
     @Suppress("DEPRECATION") // Include connected Wi-Fi when another transport is the system default.
     fun setEnabled(enabled: Boolean) {
         if (!enabled) {
+            wanted = false
             handler.removeCallbacks(expirePending)
             approvedNetwork = null
             chosen = null
@@ -136,6 +140,7 @@ internal class LanAccess(private val context: Context) {
             _state.value = State()
             return
         }
+        wanted = true
         if (chosen != null) return
         val candidates = manager.allNetworks.filter { network ->
             manager.getNetworkCapabilities(network)?.let {

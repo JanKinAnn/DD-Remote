@@ -503,11 +503,11 @@
     <string name="ui_setup_split_input">在 DD远程 的输入框中输入 6 位配对码。</string>
     <string name="ui_setup_tile_place">编辑快捷设置，添加 DD远程 的配对磁贴。</string>
     <string name="ui_setup_tile_input">下拉快捷设置，点配对磁贴，在弹出的输入框里输入配对码。</string>
-    <string name="ui_setup_connection_desc">选一种方式，之后可在设置里调整。</string>
+    <string name="ui_setup_connection_desc">默认自动连接：局域网直连优先，跨网连接自动回退；之后可在设置里调整。</string>
     <string name="ui_setup_connection_on">已开启</string>
     <string name="ui_setup_connection_off">未开启</string>
     <string name="ui_setup_connection_skip_note">只在同一 Wi‑Fi 使用？跨网可稍后设置。</string>
-    <string name="ui_setup_lan_desc">同一 Wi‑Fi 扫码，无需登录。</string>
+    <string name="ui_setup_lan_desc">默认开启；同一 Wi‑Fi 自动直连，无需登录。</string>
     <string name="ui_setup_lan_unavailable">请先连接 Wi‑Fi，再开启局域网连接。</string>
     <string name="ui_setup_tailscale_title">Tailscale 账号</string>
     <string name="ui_setup_tailscale_desc">两端登录同一账号。</string>
@@ -536,6 +536,7 @@
     <string name="ui_easytier_desc">局域网直连失败后，通过 EasyTier 网络访问本机</string>
     <string name="ui_easytier_enable">启用 EasyTier</string>
     <string name="ui_easytier_hint">不创建 TUN。自动多线程，开启 KCP 代理、QUIC 代理和私有模式。每次连接先尝试局域网直连，失败再回退 EasyTier；两端只需一端开启 EasyTier，通过节点或服务器即可互通。网络名称和密钥需与控制端一致。</string>
+    <string name="ui_easytier_config_title">网络配置</string>
     <string name="ui_easytier_name">网络名称</string>
     <string name="ui_easytier_secret">网络密钥</string>
     <string name="ui_easytier_secret_keep">网络密钥（留空保留已保存密钥）</string>

@@ -263,6 +263,34 @@ body{background:var(--canvas);color:var(--ink);font:13.5px/19px var(--sans);-web
 .update-settings{position:relative}
 .update-settings.has-update::after{content:"";position:absolute;top:4px;right:4px;pointer-events:none}
 
-/* Immersive landscape is only activated after the Android host declares the capability. */
-html.immersive-landscape .topbar{display:none}
-html.immersive-landscape .remote{inset:0;padding:0}
+/* Landscape follows the foreground app without hiding the shell chrome. */
+
+
+/* ---- EasyTier settings: quiet grouped cards with inset, rounded inputs matching the rest of the app ---- */
+.et-fields{padding:2px 0}
+.et-field{display:flex;flex-direction:column;gap:7px;padding:12px 14px}
+.et-field+.et-field{border-top:.5px solid var(--line)}
+.et-label{font-size:var(--ui-support,12px);line-height:1.35;font-weight:var(--w-medium);color:var(--ink2)}
+.et-input{width:100%;min-width:0;height:46px;padding:0 14px;border:1px solid transparent;border-radius:12px;background:var(--fill);
+  color:var(--ink);font:var(--ui-body,15px)/1.4 var(--sans);outline:none;-webkit-user-select:text;user-select:text;
+  transition:background .15s,border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
+.et-input::placeholder{color:var(--ink3)}
+.et-input:focus{background:var(--card);border-color:var(--focus);box-shadow:0 0 0 4px var(--focus-soft)}
+.et-textarea{height:auto;min-height:104px;padding:11px 14px;resize:none;font-family:var(--mono);font-size:13px;line-height:1.55;
+  overflow-wrap:anywhere;word-break:break-word}
+.et-secret-wrap{position:relative;display:flex;align-items:center}
+.et-secret-wrap .et-input{padding-right:44px}
+.et-secret-wrap .field-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;
+  display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--ink2);cursor:pointer}
+.et-secret-wrap .field-eye:hover{color:var(--ink);background:var(--hover)}
+.et-secret-wrap .field-eye[aria-pressed="true"]{color:var(--ink)}
+.et-secret-wrap .field-eye svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.et-actions{margin-top:18px}
+.et-actions .btn{height:44px;border-radius:12px;font-size:14px;font-weight:var(--w-semi)}
+.et-saved{min-height:17px;margin:8px 14px 0;font-size:var(--ui-support,12px);line-height:1.4;color:var(--ink2)}
+.et-saved:empty{display:none}
+.et-status-row{min-height:46px}
+.et-status-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink3);box-shadow:0 0 0 3px var(--fill)}
+.et-status-dot.running{background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.et-status-dot.starting{background:var(--warn);box-shadow:0 0 0 3px var(--warn-soft)}
+.et-status-dot.error{background:var(--err);box-shadow:0 0 0 3px var(--err-soft)}

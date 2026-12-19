@@ -365,7 +365,7 @@ public final class EngineMain {
 
         /** Input commands. They keep their own order but never wait behind a launch, an encoder restart or similar. */
         private static final Set<String> INPUT_OPS = new HashSet<>(Arrays.asList(
-                "touch", "tap", "swipe", "scroll", "key", "keyev", "text", "compose"));
+                "touch", "tap", "swipe", "scroll", "key", "keyev", "text", "compose", "home"));
         private final Object inputGate = new Object();
         /** The frame already captured is read without the main lock: it must not wait for the encoder to start. */
         private final Object frameGate = new Object();

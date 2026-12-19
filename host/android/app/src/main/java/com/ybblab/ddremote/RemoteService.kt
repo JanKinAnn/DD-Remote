@@ -41,6 +41,7 @@ class RemoteService : Service() {
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
     private var standbyWakeLock: PowerManager.WakeLock? = null
     private var standbyWifiLock: WifiManager.WifiLock? = null
+    private var standbyWifiPerfLock: WifiManager.WifiLock? = null
     @Volatile private var server: RemoteHttpServer? = null
     @Volatile private var intentionalStop = false
     @Volatile private var destroyed = false
@@ -72,8 +73,11 @@ class RemoteService : Service() {
                 else -> return
             }
             executor.execute {
-                if (!destroyed && !intentionalStop && app.bridge.ready()) {
-                    runCatching { app.bridge.call(op) }
+                if (!destroyed && !intentionalStop) {
+                    // Re-assert low-latency Wi-Fi/CPU locks across screen transitions; some ROMs drop a lock while
+                    // the display sleeps, which makes the picture stall until the phone is unlocked.
+                    armStandby()
+                    if (app.bridge.ready()) runCatching { app.bridge.call(op) }
                 }
             }
         }
@@ -160,6 +164,7 @@ class RemoteService : Service() {
 
     private fun keepSessionRunning() {
         if (destroyed || intentionalStop) return
+        armStandby()
         if (!NotificationGate.ready(this)) {
             mainHandler.post { if (!destroyed && !intentionalStop) stopSession(reason = STOP_REASON_NOTIFICATIONS) }
             return
@@ -269,6 +274,7 @@ class RemoteService : Service() {
         val bridgeTarget = replacement.bridgeAddress()
         mainHandler.post {
             if (!destroyed && !intentionalStop && server === replacement) {
+                if (!app.lan.state.value.enabled) app.lan.setEnabled(true)
                 app.lan.attach(replacement)
                 app.easytier.start()
                 app.accountless.start(bridgeTarget)
@@ -371,32 +377,56 @@ class RemoteService : Service() {
         }
     }
 
-    // Keep CPU and Wi-Fi reachable while this user-started foreground session stays on, even before a controller connects.
+    // Keep CPU and Wi-Fi at full performance while this user-started foreground session stays on, even before a
+    // controller connects. The Wi-Fi locks need CHANGE_WIFI_STATE; without it acquisition fails silently and Android
+    // Wi-Fi power save makes latency jump once the host screen turns off. Re-check on every heartbeat so an OEM
+    // that releases a lock during a screen transition cannot leave the stream fighting power save.
+    @Synchronized
     @SuppressLint("WakelockTimeout")
     private fun armStandby() {
-        if (keepReady) return
-        standbyWakeLock = getSystemService(PowerManager::class.java)
-            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, STANDBY_WAKE_LOCK)
-            ?.apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-        standbyWifiLock = runCatching {
-            applicationContext.getSystemService(WifiManager::class.java)
-                ?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, STANDBY_WIFI_LOCK)
+        if (standbyWakeLock?.isHeld != true) {
+            runCatching { standbyWakeLock?.release() }
+            standbyWakeLock = getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, STANDBY_WAKE_LOCK)
                 ?.apply {
                     setReferenceCounted(false)
                     acquire()
                 }
-        }.getOrNull()
-        keepReady = true
+                ?.takeIf { it.isHeld }
+        }
+        val wifi = applicationContext.getSystemService(WifiManager::class.java)
+        if (wifi != null) {
+            if (standbyWifiLock?.isHeld != true) {
+                runCatching { standbyWifiLock?.release() }
+                standbyWifiLock = acquireWifiLock(wifi, WifiManager.WIFI_MODE_FULL_LOW_LATENCY, STANDBY_WIFI_LOCK)
+            }
+            if (standbyWifiPerfLock?.isHeld != true) {
+                runCatching { standbyWifiPerfLock?.release() }
+                standbyWifiPerfLock = acquireWifiLock(wifi, WifiManager.WIFI_MODE_FULL_HIGH_PERF, STANDBY_WIFI_PERF_LOCK)
+            }
+        }
+        keepReady = standbyWakeLock?.isHeld == true
     }
 
+    private fun acquireWifiLock(wifi: WifiManager, mode: Int, tag: String): WifiManager.WifiLock? {
+        return runCatching {
+            wifi.createWifiLock(mode, tag).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.onFailure {
+            android.util.Log.w("DDRemote", "Could not acquire Wi-Fi lock $tag", it)
+        }.getOrNull()?.takeIf { it.isHeld }
+    }
+
+    @Synchronized
     private fun releaseStandby() {
         runCatching { standbyWakeLock?.takeIf { it.isHeld }?.release() }
         standbyWakeLock = null
         runCatching { standbyWifiLock?.takeIf { it.isHeld }?.release() }
         standbyWifiLock = null
+        runCatching { standbyWifiPerfLock?.takeIf { it.isHeld }?.release() }
+        standbyWifiPerfLock = null
         keepReady = false
     }
 
@@ -506,7 +536,8 @@ class RemoteService : Service() {
         const val STOP_REASON_NOTIFICATIONS = "notifications_off"
         const val PREFS = "remote_session"
         private const val STANDBY_WAKE_LOCK = "DDRemote:SessionStandby"
-        private const val STANDBY_WIFI_LOCK = "DDRemote:WifiStandby"
+        private const val STANDBY_WIFI_LOCK = "DDRemote:WifiLowLatency"
+        private const val STANDBY_WIFI_PERF_LOCK = "DDRemote:WifiHighPerf"
         private const val NOTIFICATION_ID = 8420
         private const val SUPERVISOR_GRACE_MS = 8_000L
         private const val ENGINE_LAUNCH_RETRY_MS = 20_000L

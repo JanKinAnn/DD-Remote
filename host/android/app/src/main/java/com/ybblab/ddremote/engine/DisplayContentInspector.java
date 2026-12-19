@@ -167,6 +167,19 @@ final class DisplayContentInspector {
         if (component == null || home.equals(component) || displayId <= Display.DEFAULT_DISPLAY) return false;
         boolean matches = tasksOnDisplay(displayId).stream().anyMatch(task -> task.id == taskId && component.equals(task.component));
         if (!matches) return false;
+        return moveTaskToFront(taskId);
+    }
+
+    /** Shows the existing home task instead of spawning `am start` (which can stall input for seconds). */
+    static boolean moveHomeTaskToFront(int displayId, ComponentName home) throws ReflectiveOperationException {
+        if (home == null || displayId <= Display.DEFAULT_DISPLAY) return false;
+        for (Task task : tasksOnDisplay(displayId)) {
+            if (home.equals(task.component)) return moveTaskToFront(task.id);
+        }
+        return false;
+    }
+
+    private static boolean moveTaskToFront(int taskId) throws ReflectiveOperationException {
         Object manager = taskManager();
         for (Method method : Class.forName("android.app.IActivityTaskManager").getMethods()) {
             if (!method.getName().equals("moveTaskToFront")) continue;

@@ -83,9 +83,8 @@ class MainActivity : AppCompatActivity() {
     private var safeArea = IntArray(4) { -1 }
     private var statusBarRevision = 0L
     private var autoOrientationActive = false
-    private var landscapeImmersive = false
+    private var autoLandscapeTarget = false
     private var savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    private var savedSystemBarsVisible = true
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,15 +108,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(frame)
         if (savedInstanceState != null && savedInstanceState.getBoolean("dd_auto_orientation_active", false)) {
             autoOrientationActive = true
-            landscapeImmersive = savedInstanceState.getBoolean("dd_landscape_immersive", false)
+            autoLandscapeTarget = savedInstanceState.getBoolean("dd_landscape_target", false)
             savedOrientation = savedInstanceState.getInt("dd_saved_orientation", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
-            savedSystemBarsVisible = savedInstanceState.getBoolean("dd_saved_bars_visible", true)
-            if (landscapeImmersive) {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                setSystemBarsHidden(true)
-            } else {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+            requestedOrientation = if (autoLandscapeTarget) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            showSystemBars()
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
@@ -166,7 +161,6 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (fullScreenView != null) { web.webChromeClient?.onHideCustomView(); return }
-                if (landscapeImmersive) { restoreAutoOrientation(); return }
                 web.evaluateJavascript("window.ddBack ? window.ddBack() : false") { handled ->
                     if (isDestroyed || isFinishing) return@evaluateJavascript
                     if (handled != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
@@ -189,6 +183,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::frame.isInitialized) frame.post {
+            showSystemBars()
             ViewCompat.requestApplyInsets(frame)
             publishSafeArea(force = true)
             publishKeyboardInset()
@@ -198,9 +193,8 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("dd_auto_orientation_active", autoOrientationActive)
-        outState.putBoolean("dd_landscape_immersive", landscapeImmersive)
+        outState.putBoolean("dd_landscape_target", autoLandscapeTarget)
         outState.putInt("dd_saved_orientation", savedOrientation)
-        outState.putBoolean("dd_saved_bars_visible", savedSystemBarsVisible)
     }
 
     override fun onDestroy() {
@@ -542,39 +536,37 @@ class MainActivity : AppCompatActivity() {
     private fun publishKeyboardInset() =
         eval("window.ddKeyboardInset?.(${keyboardInset / resources.displayMetrics.density})")
 
-    // ---- automatic landscape: Android only; desktop shells ignore view_orientation and just reshape the picture.
-    private fun setSystemBarsHidden(hidden: Boolean) {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (hidden) controller.hide(WindowInsetsCompat.Type.systemBars())
-        else controller.show(WindowInsetsCompat.Type.systemBars())
+    // ---- automatic orientation: Android only; desktop shells ignore view_orientation and just reshape the picture.
+    // Rotation follows the foreground app, but the system status bar and this app's bottom control bar stay visible:
+    // no immersive mode, no hidden system bars.
+    private fun showSystemBars() {
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun rememberOrientationBaseline() {
         if (autoOrientationActive) return
         autoOrientationActive = true
         savedOrientation = requestedOrientation
-        savedSystemBarsVisible = ViewCompat.getRootWindowInsets(frame)?.isVisible(WindowInsetsCompat.Type.systemBars()) ?: true
     }
 
     private fun applyViewOrientation(value: String) {
         when (value) {
             "landscape" -> {
                 rememberOrientationBaseline()
-                landscapeImmersive = true
+                autoLandscapeTarget = true
                 if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 }
-                setSystemBarsHidden(true)
+                showSystemBars()
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             "portrait" -> {
                 rememberOrientationBaseline()
-                landscapeImmersive = false
-                setSystemBarsHidden(false)
+                autoLandscapeTarget = false
                 if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
+                showSystemBars()
             }
             "restore" -> restoreAutoOrientation()
         }
@@ -583,10 +575,10 @@ class MainActivity : AppCompatActivity() {
     private fun restoreAutoOrientation() {
         if (!autoOrientationActive) return
         autoOrientationActive = false
-        landscapeImmersive = false
+        autoLandscapeTarget = false
         val target = savedOrientation
         if (requestedOrientation != target) requestedOrientation = target
-        setSystemBarsHidden(!savedSystemBarsVisible)
+        showSystemBars()
         ViewCompat.requestApplyInsets(frame)
     }
 
