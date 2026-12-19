@@ -76,7 +76,7 @@ build_one() {
       "CARGO_TARGET_${upper}_LINKER=$toolchain/bin/$cc" \
       KCP_SYS_EXTRA_HEADER_PATH="$toolchain/lib/clang/$clang_dir/include" \
       LIBCLANG_PATH="$toolchain/lib" \
-      BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$toolchain/sysroot -I$toolchain/lib/clang/$clang_dir/include" \
+      BINDGEN_EXTRA_CLANG_ARGS="--target=$target$api --sysroot=$toolchain/sysroot -I$toolchain/lib/clang/$clang_dir/include" \
       RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
       CARGO_NET_GIT_FETCH_WITH_CLI=true \
       cargo build --release --locked --target "$target" --package easytier --bin easytier-core
