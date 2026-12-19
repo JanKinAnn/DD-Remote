@@ -54,6 +54,7 @@ fun EasyTierScreen(app: RemoteApp, onBack: () -> Unit) {
         "easytier_missing" -> stringResource(R.string.ui_easytier_error_missing)
         "wifi_unavailable" -> stringResource(R.string.ui_easytier_error_wifi)
         "process_exited" -> stringResource(R.string.ui_easytier_error_exited)
+        "port_11010_conflict" -> stringResource(R.string.ui_easytier_error_port)
         "start_failed", "config_write_failed" -> stringResource(R.string.ui_easytier_error_start)
         "", "none" -> ""
         else -> state.lastError

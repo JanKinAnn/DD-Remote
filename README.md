@@ -11,11 +11,11 @@
 随时随地，在电脑、平板或另一部手机上使用 Android 手机里的应用。<br />
 无需 Root · 不占 VPN · 没有服务器
 
-[下载](https://github.com/ybblab/DD-Remote/releases) · [官网](https://dd-remote.ybblab.com)
+[下载 0.3.3](https://github.com/JanKinAnn/DD-Remote/releases) · [官网](https://dd-remote.ybblab.com)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-2563EB?style=flat-square)](LICENSE)
 ![Host](https://img.shields.io/badge/host-Android_13%2B-22A06B?style=flat-square)
-![Controller](https://img.shields.io/badge/controller-macOS_%C2%B7_Windows_%C2%B7_Linux_%C2%B7_Android_%C2%B7_iOS-16181D?style=flat-square)
+![Controller](https://img.shields.io/badge/controller-macOS_%C2%B7_Windows_%C2%B7_Linux_%C2%B7_Android-16181D?style=flat-square)
 
 **简体中文** · [English](docs/readme/README.en.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Deutsch](docs/readme/README.de.md) · [Français](docs/readme/README.fr.md) · [हिन्दी](docs/readme/README.hi.md) · [Bahasa Indonesia](docs/readme/README.id.md) · [Português (Brasil)](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md)
 
@@ -32,7 +32,8 @@
 - **只开允许的应用**：未勾选的应用不传画面，也不接受点击
 - **就近直连**：同一 Wi‑Fi 局域网直连，跨网 WebRTC 点对点，加密中转兜底
 - **零服务器**：内置 Tailscale，无需另装、不占 VPN，也没有 DD远程账号
-- **五端一致**：macOS、Windows、Linux、Android、iOS 共用一套界面
+- **四端一致**：macOS、Windows、Linux、Android 共用一套界面（0.3.3 不提供 iOS 包）
+- **自动横屏与 EasyTier 组网**：进入横屏应用自动调整画面比例，Android 控制端沉浸式全屏；两端内置无 TUN EasyTier，局域网直连失败后回退组网
 
 ## 工作原理
 
@@ -44,8 +45,8 @@
 
 ## 安全
 
-- 配对需核对安全校验码、输入一次性配对码，并通过访问密码
-- 密码连续输错 5 次，自动移除该控制端
+- 配对时核对完整的 TLS 证书指纹：被控端配对页显示 5 分钟有效的本机 `IP:端口` 与二维码，控制端扫码或手动输入 IP 和端口，并输入访问密码完成首次配对
+- 访问密码只在首次配对时使用，配对后连接直接进入；可在被控端设置中开启“可信环境内免访问密码配对”（默认关闭）
 - 远程期间手机常驻通知，一键断开；关掉通知即停止远程
 - 连接与敏感权限记录加密保存在手机本机，不可删改
 
@@ -53,8 +54,8 @@
 
 ## 开始
 
-1. 从 [Releases](https://github.com/ybblab/DD-Remote/releases) 下载。被控设备装 `Host`（Android 13+），操作设备装 `Controller`。新版 Android APK 需要 64 位 Android 系统。
-2. 按[官网指南](https://dd-remote.ybblab.com/download/)完成授权与配对（iOS 需[自签安装](docs/zh-CN/ios-install.md)）
+1. 从 [Releases](https://github.com/JanKinAnn/DD-Remote/releases) 下载 0.3.3。被控设备装 `Host`（Android 13+），操作设备装 `Controller`。Android APK 支持 64 位 `arm64-v8a` 与 `x86_64`。
+2. 被控端默认远程端口为 47820（占用时自动切换），请同时更新两端。0.3.3 不提供 iOS/iPadOS 安装包。
 
 ## 构建
 
@@ -80,6 +81,6 @@ design/             标志与共用样式
 
 ## 许可证
 
-[Apache-2.0](LICENSE) · [第三方声明](NOTICE)
+[Apache-2.0](LICENSE) · [第三方声明](NOTICE) · 内置 EasyTier 使用 LGPL-3.0（见 `LICENSES/EasyTier-LICENSE.txt` 与 `LICENSES/EasyTier-NOTICE.txt`）
 
 Tailscale 是 Tailscale Inc. 的商标，本项目与其无关联。

@@ -556,5 +556,6 @@
     <string name="ui_easytier_error_missing">当前安装包不包含 EasyTier 组件。</string>
     <string name="ui_easytier_error_wifi">请连接 Wi‑Fi 后再发布本地地址。</string>
     <string name="ui_easytier_error_exited">EasyTier 进程已退出，请检查网络设置后重新保存。</string>
+    <string name="ui_easytier_error_port">EasyTier 节点端口 11010 已被占用，请释放端口后重新保存；不影响局域网和 Tailscale 连接。</string>
     <string name="ui_easytier_error_start">无法启动 EasyTier。</string>
 </resources>

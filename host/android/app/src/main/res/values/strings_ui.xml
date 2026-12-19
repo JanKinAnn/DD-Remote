@@ -562,5 +562,6 @@
     <string name="ui_easytier_error_missing">This package does not include the EasyTier component.</string>
     <string name="ui_easytier_error_wifi">Connect to Wi-Fi so the local address can be published.</string>
     <string name="ui_easytier_error_exited">EasyTier stopped running. Check the network settings and save again.</string>
+    <string name="ui_easytier_error_port">EasyTier node port 11010 is already in use. Free the port and save again; local and Tailscale connections are unaffected.</string>
     <string name="ui_easytier_error_start">Could not start EasyTier.</string>
 </resources>

@@ -8,11 +8,9 @@
 #   DD-Remote-Controller-<version>-macos-universal.dmg  the macOS controller
 #   DD-Remote-Controller-<version>-windows-x64.exe      the Windows controller installer
 #   DD-Remote-Controller-<version>-linux-<arch>.tar.gz  the Linux controller (unpack, run install.sh); built on Linux
-#   DD-Remote-Controller-<version>-ios.ipa              the iPhone and iPad controller, unsigned: SideStore or AltStore
-#                                                       signs it with the user's own Apple ID
 # plus SHA256SUMS and, for release versions, the release.json update manifest.
-# Usage: scripts/dist.sh [android|android-controller|macos|ios|windows|linux|all]   (default: all; "all" leaves out
-# linux on other systems, since it is built on Linux)
+# Usage: scripts/dist.sh [android|android-controller|macos|windows|linux|all]
+# (default: all; "all" leaves out linux on other systems, since it is built on Linux)
 #
 # The Android files are release builds signed with the key named by DDREMOTE_KEYSTORE, DDREMOTE_KEYSTORE_PASSWORD,
 # DDREMOTE_KEY_ALIAS and DDREMOTE_KEY_PASSWORD. Without them they are debug builds, named ...-debug.apk, for
@@ -103,28 +101,17 @@ macos() (
   fi
 )
 
-ios() (
-  DDREMOTE_IOS_IDENTITY= DDREMOTE_IOS_PROFILE= "$root/scripts/build-ios.sh" device
-  stage=$(mktemp -d)
-  trap 'rm -rf "$stage"' EXIT
-  mkdir "$stage/Payload"
-  cp -R "$root/build/ios/device/DD-Remote.app" "$stage/Payload/"
-  rm -f "$out/DD-Remote-Controller-$version-ios.ipa"
-  (cd "$stage" && zip -qr -X "$out/DD-Remote-Controller-$version-ios.ipa" Payload)
-)
-
 case "$what" in
   android) android ;;
   android-controller) android_controller ;;
   macos) macos ;;
-  ios) ios ;;
   windows) windows ;;
   linux) linux ;;
   all)
     android; android_controller; macos; windows
     if [ "$(uname -s)" = Linux ]; then linux; fi
     ;;
-  *) echo "usage: $0 [android|android-controller|macos|ios|windows|linux|all]" >&2; exit 2 ;;
+  *) echo "usage: $0 [android|android-controller|macos|windows|linux|all]" >&2; exit 2 ;;
 esac
 
 (cd "$out" && {

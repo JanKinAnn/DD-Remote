@@ -8,6 +8,8 @@ import com.ybblab.ddremote.vault.KeystoreVault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.net.DatagramSocket
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -124,8 +126,12 @@ class EasyTierManager(private val context: Context) {
         }
         val runDir = File(context.noBackupFilesDir, "easytier-run").apply { mkdirs() }
         workDir = runDir
+        if (!nodePortAvailable(NODE_PORT)) {
+            // The node port is part of the address users configure on the other side; never silently move it.
+            publishState(cfg, "error", "port_11010_conflict", "")
+            return
+        }
         val config = File(runDir, "et-" + java.util.UUID.randomUUID() + ".toml")
-        val listenPort = runCatching { ServerSocket(0).use { it.localPort } }.getOrDefault(11010)
         val text = buildString {
             append("instance_name = \"dd-remote\"\nhostname = \"dd-remote\"\ndhcp = true\n")
             append("rpc_portal = \"127.0.0.1:0\"\n")
@@ -149,7 +155,7 @@ class EasyTierManager(private val context: Context) {
             bin.absolutePath, "-c", config.absolutePath, "--no-tun", "--private-mode", "true",
             "--enable-kcp-proxy", "--enable-quic-proxy", "--multi-thread", "--disable-ipv6",
             "--rpc-portal", "127.0.0.1:0", "--console-log-level", "off",
-            "-n", "$addr/32", "-l", "tcp://0.0.0.0:$listenPort", "-l", "udp://0.0.0.0:$listenPort",
+            "-n", "$addr/32", "-l", "tcp://0.0.0.0:$NODE_PORT", "-l", "udp://0.0.0.0:$NODE_PORT",
         )
         val started = runCatching {
             ProcessBuilder(args).apply {
@@ -202,6 +208,26 @@ class EasyTierManager(private val context: Context) {
                 }
             }
         }, "easytier-ready").apply { isDaemon = true; start() }
+    }
+
+    /** Checks that both TCP and UDP on the fixed node port can be bound before starting EasyTier. */
+    private fun nodePortAvailable(port: Int): Boolean {
+        var tcp: ServerSocket? = null
+        var udp: DatagramSocket? = null
+        return try {
+            tcp = ServerSocket()
+            tcp.reuseAddress = false
+            tcp.bind(InetSocketAddress("0.0.0.0", port))
+            udp = DatagramSocket(null)
+            udp.reuseAddress = false
+            udp.bind(InetSocketAddress("0.0.0.0", port))
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { tcp?.close() }
+            runCatching { udp?.close() }
+        }
     }
 
     private fun stopLocked() {
@@ -294,6 +320,7 @@ class EasyTierManager(private val context: Context) {
     }
 
     companion object {
+        private const val NODE_PORT = 11010
         private const val KEY_ENABLED = "enabled"
         private const val KEY_NAME = "network_name"
         private const val KEY_SECRET = "secret_sealed"

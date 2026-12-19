@@ -16,6 +16,24 @@ ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}/n
 which=${1:-all}
 case "$which" in all|arm64|x86_64) ;; *) echo "usage: $0 [all|arm64|x86_64]" >&2; exit 2 ;; esac
 
+# The repository ships libeasytier.so built from this exact upstream revision with this script.
+# When both apps already contain those pinned binaries, reuse them instead of cross-compiling again.
+file_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi
+}
+pinned_sha256() {
+  case "$1" in arm64-v8a) echo 5b8f0ec4449fa8584754c470a76356cbf5f0f18f2cece1184f4d9b66394bcbd5 ;; x86_64) echo 07a529d85f05b2f3b689e4fbbc07570b8ebaf06775701478cd07e2e13a564fd7 ;; esac
+}
+use_pinned_prebuilt() {
+  abi=$1 expected=$(pinned_sha256 "$1")
+  for app in host controller; do
+    f="$root/$app/android/app/src/main/jniLibs/$abi/libeasytier.so"
+    [ -s "$f" ] || return 1
+    [ "$(file_sha256 "$f")" = "$expected" ] || return 1
+  done
+  return 0
+}
+
 # Prefer the caller's rustup/cargo installation.
 for d in "$HOME/.cargo/bin" /usr/local/bin /usr/bin /bin; do
   case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
@@ -64,6 +82,10 @@ build_one() {
   out="$cache/$abi/libeasytier.so"
   if [ -s "$out" ] && [ "${EASYTIER_FORCE:-0}" != 1 ]; then
     echo "EasyTier $abi is cached"
+    return
+  fi
+  if [ "${EASYTIER_FORCE:-0}" != 1 ] && use_pinned_prebuilt "$abi"; then
+    echo "EasyTier $abi uses the pinned prebuilt libraries in both apps"
     return
   fi
   case "$target" in aarch64-linux-android) upper=AARCH64_LINUX_ANDROID; cc=aarch64-linux-android${api}-clang ;; x86_64-linux-android) upper=X86_64_LINUX_ANDROID; cc=x86_64-linux-android${api}-clang ;; *) echo "bad target" >&2; exit 2 ;; esac

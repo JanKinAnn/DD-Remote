@@ -24,15 +24,18 @@ through its notification. Controllers share one core and one set of pages across
 
 ## Pairing and network paths
 
-- **Local network.** Enable local access on the Android host. On the same Wi-Fi, scan the host's
-  QR code or confirm the device verification code before entering a one-time pairing code.
+- **Local network.** Enable local access on the Android host. On the same Wi-Fi, open the host's
+  pairing page to show a 5-minute `IP:port` and QR code. Scan it or enter the IP and port manually,
+  verify the full TLS certificate fingerprint, and enter the host access password once. Later
+  connections need no password. The default port is 47820 and switches automatically if occupied.
 - **Tailcat.** In Add device on Android, choose No sign-in and create a one-time invitation.
   Scan or paste it on the controller. Compare the short verification code on both devices and
   approve the request on Android. The controller can connect across networks without signing in.
   A public relay carries encrypted traffic when a direct connection is unavailable.
 - **Tailscale account.** Sign in to the same account on both devices through the built-in client.
   The Android host admits devices owned by that account. Shared-in, tagged and other users'
-  nodes are refused. Complete pairing and verify the host key on first connection.
+  nodes are refused. Complete pairing by verifying the full host key fingerprint and entering the
+  host access password if needed. A host setting allows password-free pairing in a trusted environment.
 
 The controller can recover after a network switch. When it can establish a direct WebRTC path,
 video can use it. The authenticated encrypted connection stays available as a fallback. Direct

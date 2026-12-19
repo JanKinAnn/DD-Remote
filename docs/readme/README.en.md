@@ -10,11 +10,11 @@
 Use the apps on your Android phone from a computer, tablet, or another phone, wherever you are.<br />
 No root required · Leaves your VPN slot free · No server to set up
 
-[Download](https://github.com/ybblab/DD-Remote/releases) · [Website](https://dd-remote.ybblab.com)
+[Download 0.3.3](https://github.com/JanKinAnn/DD-Remote/releases) · [Website](https://dd-remote.ybblab.com)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-2563EB?style=flat-square)](../../LICENSE)
 ![Host](https://img.shields.io/badge/host-Android_13%2B-22A06B?style=flat-square)
-![Controller](https://img.shields.io/badge/controller-macOS_%C2%B7_Windows_%C2%B7_Linux_%C2%B7_Android_%C2%B7_iOS-16181D?style=flat-square)
+![Controller](https://img.shields.io/badge/controller-macOS_%C2%B7_Windows_%C2%B7_Linux_%C2%B7_Android-16181D?style=flat-square)
 
 [简体中文](../../README.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
@@ -31,7 +31,8 @@ No root required · Leaves your VPN slot free · No server to set up
 - **Only the apps you allow.** Apps you leave unselected are neither streamed nor available for remote input.
 - **Direct connections when available.** Connect over the same Wi-Fi network or peer to peer over the internet with WebRTC, with an encrypted relay as a fallback.
 - **No server to set up.** Tailscale is built in, so there’s no separate app to install. Your VPN slot stays free, and you don’t need a DD-Remote account.
-- **One interface across five platforms.** The Controller uses the same interface on macOS, Windows, Linux, Android, and iOS.
+- **One interface across four platforms.** The Controller uses the same interface on macOS, Windows, Linux, and Android (0.3.3 has no iOS build).
+- **Automatic landscape and EasyTier networking.** Landscape apps adjust the remote aspect ratio automatically, with immersive full-screen on Android controllers. Both ends bundle no-TUN EasyTier and fall back to it after LAN direct fails.
 
 ## How it works
 
@@ -43,8 +44,8 @@ The Host runs the engine as Android’s shell user. The engine creates a virtual
 
 ## Security
 
-- To pair, verify the security code, enter the one-time pairing code, and provide the access password.
-- Five consecutive incorrect passwords automatically remove the Controller.
+- Pairing verifies the full TLS certificate fingerprint: the host pairing page shows its actual `IP:port` and a QR code valid for 5 minutes; scan it or enter the IP and port manually, then enter the host access password once.
+- The access password is only used for first-time pairing; later connections need no password. A setting on the host allows password-free pairing in a trusted environment (off by default).
 - A persistent notification on the phone lets you disconnect with one tap. Dismissing it stops remote access.
 - Connection and sensitive permission logs are encrypted on the phone and cannot be edited or deleted.
 
@@ -52,8 +53,8 @@ Report vulnerabilities privately as described in [SECURITY.md](../../SECURITY.md
 
 ## Getting started
 
-1. Download from [Releases](https://github.com/ybblab/DD-Remote/releases). Install `Host` on the phone (Android 13+) and `Controller` on the device you’ll use to control it. New Android APKs require a 64-bit Android system.
-2. Follow the [website guide](https://dd-remote.ybblab.com/download/) to grant permissions and pair your devices. On iOS, [self-signing is required](../en/ios-install.md).
+1. Download 0.3.3 from [Releases](https://github.com/JanKinAnn/DD-Remote/releases). Install `Host` on the phone (Android 13+) and `Controller` on the device you’ll use to control it. Android APKs support 64-bit `arm64-v8a` and `x86_64`.
+2. The host uses remote port 47820 by default (it switches automatically if occupied); update both ends together. 0.3.3 does not provide an iOS/iPadOS package.
 
 ## Building from source
 
