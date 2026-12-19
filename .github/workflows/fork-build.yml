@@ -45,24 +45,20 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: "10.0.x"
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.95
-          targets: aarch64-linux-android, x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: build/cache/easytier/EasyTier-2.6.4 -> target
       - name: Install desktop packaging tools
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: brew install osslsigncode makensis protobuf
-      - name: Build bundled EasyTier for Android
+        run: brew install osslsigncode makensis
+      - name: Verify bundled EasyTier libraries
         run: |
-          set -o pipefail
-          scripts/build-easytier-android.sh all > "$RUNNER_TEMP/easytier-build.log" 2>&1 || {
-            tail -n 12 "$RUNNER_TEMP/easytier-build.log" | sed 's/^/::error::/'
-            exit 1
-          }
+          # libeasytier.so is built from upstream EasyTier 2.6.4 with scripts/build-easytier-android.sh
+          # and committed under jniLibs; CI reuses those pinned binaries instead of cross-compiling Rust.
+          for abi in arm64-v8a x86_64; do
+            for app in host controller; do
+              f="$app/android/app/src/main/jniLibs/$abi/libeasytier.so"
+              test -s "$f" || { echo "Missing $f" >&2; exit 1; }
+            done
+          done
       - name: Prepare Android signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.DDREMOTE_KEYSTORE_BASE64 }}
