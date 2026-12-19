@@ -40,7 +40,7 @@
             android:exported="true"
             android:permission="android.permission.DUMP"
             android:launchMode="singleTask"
-            android:taskAffinity="com.ybblab.ddremote.virtualhome"
+            android:taskAffinity="com.tyco.ddremote.virtualhome"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.DDRemote" />
         <service android:name=".RemoteService" android:exported="false" android:foregroundServiceType="specialUse">

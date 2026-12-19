@@ -12,7 +12,7 @@ android {
     namespace = "com.ybblab.ddremote.controller"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.ybblab.ddremote.controller"
+        applicationId = "com.tyco.ddremote.controller"
         minSdk = 26
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35

@@ -12,7 +12,7 @@ android {
     compileSdk = 35
     ndkVersion = "28.2.13676358"
     defaultConfig {
-        applicationId = "com.ybblab.ddremote"
+        applicationId = "com.tyco.ddremote"
         minSdk = 33
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35

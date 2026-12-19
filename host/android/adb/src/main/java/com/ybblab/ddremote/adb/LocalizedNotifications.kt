@@ -17,9 +17,9 @@ import androidx.core.content.ContextCompat
 
 /** Retains resource references so an existing notice can change language without replaying events. */
 object LocalizedNotifications {
-    private const val TITLE = "com.ybblab.ddremote.localized.title"
-    private const val TEXT = "com.ybblab.ddremote.localized.text"
-    private const val ARGUMENTS = "com.ybblab.ddremote.localized.arguments"
+    private const val TITLE = "com.tyco.ddremote.localized.title"
+    private const val TEXT = "com.tyco.ddremote.localized.text"
+    private const val ARGUMENTS = "com.tyco.ddremote.localized.arguments"
 
     fun setText(
         builder: NotificationCompat.Builder,

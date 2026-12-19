@@ -434,7 +434,7 @@ class VirtualHomeActivity : Activity() {
 
     companion object {
         private const val COLUMNS = 4
-        const val ACTION_CLOSE = "com.ybblab.ddremote.action.CLOSE_VIRTUAL_HOME"
+        const val ACTION_CLOSE = "com.tyco.ddremote.action.CLOSE_VIRTUAL_HOME"
 
         /**
          * Ensures a readable space between the date and weekday tokens when ICU returns them adjacent

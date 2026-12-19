@@ -484,12 +484,12 @@ class RemoteService : Service() {
     enum class State { IDLE, STARTING, RUNNING, FAILED }
 
     companion object {
-        const val ACTION_START = "com.ybblab.ddremote.START"
-        const val ACTION_STOP = "com.ybblab.ddremote.STOP"
-        const val ACTION_USER_STOP = "com.ybblab.ddremote.USER_STOP"
-        const val ACTION_DISCONNECT = "com.ybblab.ddremote.DISCONNECT"
-        const val ACTION_CLOSE_APP = "com.ybblab.ddremote.CLOSE_APP"
-        const val ACTION_RENOTIFY = "com.ybblab.ddremote.RENOTIFY"
+        const val ACTION_START = "com.tyco.ddremote.START"
+        const val ACTION_STOP = "com.tyco.ddremote.STOP"
+        const val ACTION_USER_STOP = "com.tyco.ddremote.USER_STOP"
+        const val ACTION_DISCONNECT = "com.tyco.ddremote.DISCONNECT"
+        const val ACTION_CLOSE_APP = "com.tyco.ddremote.CLOSE_APP"
+        const val ACTION_RENOTIFY = "com.tyco.ddremote.RENOTIFY"
         const val EXTRA_SESSION_ID = "session_id"
         const val EXTRA_PACKAGE = "package"
         /** Why remote stopped by itself, as written in the log's "reason" field. */

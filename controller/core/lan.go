@@ -77,20 +77,34 @@ func onLAN(addr netip.Addr) bool {
 }
 
 func dialLan(ctx context.Context, _, address string) (net.Conn, error) {
+	return dialLanEndpoint(ctx, lanNetworks(), address, dialDirectLan, dialRoutedLan)
+}
+
+func dialLanEndpoint(ctx context.Context, networks []lanNetwork, address string,
+	direct func(context.Context, net.TCPAddr, string) (net.Conn, error),
+	routed func(context.Context, string) (net.Conn, error)) (net.Conn, error) {
 	endpoint, err := netip.ParseAddrPort(address)
-	if err != nil || endpoint.Port() != 47820 {
+	if err != nil || endpoint.Port() != 47820 || !lanAddress(endpoint.Addr()) {
 		return nil, errors.New("invalid local endpoint")
 	}
-	for _, n := range lanNetworks() {
+	for _, n := range networks {
 		if n.contains(endpoint.Addr()) {
-			dialer := net.Dialer{LocalAddr: &net.TCPAddr{IP: n.prefix.Addr().AsSlice()}, Timeout: 3 * time.Second}
-			conn, err := dialer.DialContext(ctx, "tcp4", address)
-			if err == nil {
-				return conn, nil
-			}
+			return direct(ctx, net.TCPAddr{IP: n.prefix.Addr().AsSlice()}, address)
 		}
 	}
-	return nil, errors.New("device is outside the connected local network")
+	// A private address outside every directly attached subnet can still be reachable through the
+	// system routing table, for example a phone subnet proxied by an EasyTier node on the LAN.
+	return routed(ctx, address)
+}
+
+func dialDirectLan(ctx context.Context, local net.TCPAddr, address string) (net.Conn, error) {
+	dialer := net.Dialer{LocalAddr: &local, Timeout: 3 * time.Second}
+	return dialer.DialContext(ctx, "tcp4", address)
+}
+
+func dialRoutedLan(ctx context.Context, address string) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: 3 * time.Second}
+	return dialer.DialContext(ctx, "tcp4", address)
 }
 
 // The answer identifies only a candidate endpoint. The sending address is used, never an address

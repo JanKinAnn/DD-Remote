@@ -44,10 +44,10 @@ class AirModeNotificationController(
     companion object {
         const val CHANNEL_ID = "ddremote_adb_pairing"
         const val NOTIFICATION_ID = 7301
-        const val ACTION_SUBMIT_CODE = "com.ybblab.ddremote.adb.SUBMIT_PAIRING_CODE"
+        const val ACTION_SUBMIT_CODE = "com.tyco.ddremote.adb.SUBMIT_PAIRING_CODE"
         const val KEY_PAIRING_CODE = "pairing_code"
-        private const val KEY_PAIRING_SESSION = "com.ybblab.ddremote.adb.pairing_session"
-        private const val KEY_PAIRING_BOOT = "com.ybblab.ddremote.adb.pairing_boot"
+        private const val KEY_PAIRING_SESSION = "com.tyco.ddremote.adb.pairing_session"
+        private const val KEY_PAIRING_BOOT = "com.tyco.ddremote.adb.pairing_boot"
     }
 
     @Volatile private var pairingNotificationActive = false

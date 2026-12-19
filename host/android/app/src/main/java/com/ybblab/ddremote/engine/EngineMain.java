@@ -35,9 +35,9 @@ public final class EngineMain {
     private static final int MAX_FRAME = 512 * 1024;
     private static final int DEFAULT_WIDTH = 720, DEFAULT_HEIGHT = 1280, DEFAULT_DENSITY = 320;
     private static final int MIN_SIDE = 360, MAX_SIDE = 3840, MAX_PIXELS = 4_700_000;
-    private static final String PACKAGE = "com.ybblab.ddremote";
-    private static final String ACTION = "com.ybblab.ddremote.action.ENGINE_READY";
-    static final File DIRECTORY = new File("/data/local/tmp/com.ybblab.ddremote");
+    private static final String PACKAGE = "com.tyco.ddremote";
+    private static final String ACTION = "com.tyco.ddremote.action.ENGINE_READY";
+    static final File DIRECTORY = new File("/data/local/tmp/com.tyco.ddremote");
     private static final Set<Integer> ALLOWED_KEYS = new HashSet<>(Arrays.asList(
             KeyEvent.KEYCODE_HOME,
             KeyEvent.KEYCODE_BACK,

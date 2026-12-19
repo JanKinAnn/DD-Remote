@@ -72,7 +72,7 @@ class ShizukuShellService : IShizukuShellService.Stub() {
     }
 
     private companion object {
-        const val OWNER_PACKAGE = "com.ybblab.ddremote"
+        const val OWNER_PACKAGE = "com.tyco.ddremote"
         const val SHELL_UID = 2000
         const val ROOT_UID = 0
         const val MAX_OUTPUT_CHARS = 128_000

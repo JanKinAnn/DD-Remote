@@ -116,7 +116,7 @@ class RemoteHttpServer(
     @Volatile private var sslContext: SSLContext? = null
     private val lan = AtomicReference<LanListener?>()
     private val lanHandshakeSlots = Semaphore(8)
-    private class LanListener(val socket: SSLServerSocket, val subnet: IpPrefix) {
+    private class LanListener(val socket: SSLServerSocket) {
         val clients = ConcurrentHashMap.newKeySet<Socket>()
     }
     @Volatile private var running = false
@@ -666,7 +666,7 @@ class RemoteHttpServer(
                 enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
             }
         }.getOrNull() ?: return false
-        val entry = LanListener(socket, subnet)
+        val entry = LanListener(socket)
         lan.set(entry)
         acceptConnections(socket, entry)
         return true
@@ -697,8 +697,11 @@ class RemoteHttpServer(
                     break
                 }
                 val peer = raw.inetAddress
+                // Accept any private IPv4 peer while the local-network listener is on. A routed overlay
+                // such as an EasyTier subnet proxy may deliver the controller with its virtual address
+                // or the router's LAN address, neither of which is guaranteed to be in the Wi-Fi subnet.
                 if (lanEntry != null && (lan.get() !== lanEntry || peer !is Inet4Address ||
-                        !peer.isSiteLocalAddress || !lanEntry.subnet.contains(peer))) {
+                        !peer.isSiteLocalAddress)) {
                     runCatching { raw.close() }
                     continue
                 }
