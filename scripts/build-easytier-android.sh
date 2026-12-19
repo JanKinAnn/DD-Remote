@@ -22,17 +22,21 @@ for d in "$HOME/.cargo/bin" /usr/local/bin /usr/bin /bin; do
 done
 export PATH
 
-host_tag=linux-x86_64
+prebuilt="$ndk/toolchains/llvm/prebuilt"
+host_tag=""
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64)
-    if [ -d "$ndk/toolchains/llvm/prebuilt/darwin-arm64" ]; then host_tag=darwin-arm64; else host_tag=darwin-x86_64; fi ;;
-  Darwin-x86_64) host_tag=darwin-x86_64 ;;
-  Linux-x86_64) host_tag=linux-x86_64 ;;
-  *) echo "Unsupported build host $(uname -s)-$(uname -m)" >&2; exit 2 ;;
+  Darwin-arm64) candidates="darwin-arm64 darwin-x86_64" ;;
+  Darwin-x86_64) candidates="darwin-x86_64 darwin-arm64" ;;
+  Linux-x86_64) candidates="linux-x86_64" ;;
+  *) candidates="" ;;
 esac
-toolchain="$ndk/toolchains/llvm/prebuilt/$host_tag"
+for candidate in $candidates; do
+  if [ -x "$prebuilt/$candidate/bin/clang" ]; then host_tag=$candidate; break; fi
+done
+test -n "$host_tag" || { echo "Android NDK LLVM toolchain not found under $prebuilt for $(uname -s)-$(uname -m)" >&2; exit 1; }
+toolchain="$prebuilt/$host_tag"
 test -d "$toolchain/bin" || { echo "Android NDK not found at $ndk" >&2; exit 1; }
-clang_dir=$(ls "$toolchain/lib/clang" | sort -V | tail -1)
+clang_dir=$(ls "$toolchain/lib/clang" | sort | tail -1)
 git_hash=8428a89d2dabc94c97d370ec607c6ca142473626
 
 if [ ! -f "$source_dir/Cargo.toml" ]; then
