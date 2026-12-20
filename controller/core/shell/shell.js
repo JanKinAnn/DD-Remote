@@ -146,7 +146,7 @@
       newlyFound: '新发现', lastOnline: '上次在线', lastSignedIn: '上次已登录',
       refreshDevices: '刷新设备', pullToRefresh: '松手刷新', refreshingDevices: '正在刷新…',
       refreshedDevices: '已更新', refreshDevicesFailed: '暂无法刷新', refreshSyncTimeout: '同步超时，请重试',
-      online: '在线', routes: { accountless: 'Tailcat（免登录）', lan: '同一 Wi‑Fi', direct: '经 Tailscale · 直连', derp: '经 Tailscale · 中转', peerRelay: '经 Tailscale · 中转' },
+      online: '在线', routes: { accountless: 'Tailcat（免登录）', lan: '同一 Wi‑Fi', easytier: 'EasyTier 组网', direct: '经 Tailscale · 直连', derp: '经 Tailscale · 中转', peerRelay: '经 Tailscale · 中转' },
       checkingDevice: '正在确认状态…', unconfirmedDevice: '暂未确认在线', last: '上次使用',
       errorTitle: 'Tailscale 无法启动', signOut: '退出登录',
       signOutAsk: '退出 Tailscale 登录？这台设备会清除本地身份、已信任的安全校验码和配对令牌，之后可换账号重新登录。',
@@ -332,7 +332,7 @@
       newlyFound: 'Newly found', lastOnline: 'Previously online', lastSignedIn: 'Previously signed in',
       refreshDevices: 'Refresh devices', pullToRefresh: 'Release to refresh', refreshingDevices: 'Refreshing…',
       refreshedDevices: 'Updated', refreshDevicesFailed: 'Could not refresh', refreshSyncTimeout: 'Sync timed out. Try again.',
-      online: 'Online', routes: { accountless: 'Tailcat (no sign-in)', lan: 'Same Wi‑Fi', direct: 'Via Tailscale · direct', derp: 'Via Tailscale · relay', peerRelay: 'Via Tailscale · relay' },
+      online: 'Online', routes: { accountless: 'Tailcat (no sign-in)', lan: 'Same Wi‑Fi', easytier: 'EasyTier network', direct: 'Via Tailscale · direct', derp: 'Via Tailscale · relay', peerRelay: 'Via Tailscale · relay' },
       checkingDevice: 'Checking status…', unconfirmedDevice: 'Online status unconfirmed', last: 'Last used',
       errorTitle: 'Tailscale could not start', signOut: 'Sign out',
       signOutAsk: 'Sign out of Tailscale? This device clears its local identity, trusted verification codes and pairing tokens so you can sign in with another account.',
@@ -1361,9 +1361,10 @@
     if (icon) icon.hidden = !failed;
     $('dial-why').hidden = !failed;
     const local = current?.route === 'lan';
-    $('dial-why-remote').hidden = local;
+    const easyTier = current?.route === 'easytier';
+    $('dial-why-remote').hidden = local || easyTier;
     const accountless = current?.route === 'accountless';
-    $('dial-why-tail').hidden = local || accountless;
+    $('dial-why-tail').hidden = local || easyTier || accountless;
     $('dial-why-accountless').hidden = !accountless;
     $('dial-why-lan').hidden = !local;
     $('dial-actions').hidden = !failed;
@@ -1428,7 +1429,7 @@
 
   function sendDevices() {
     if (!current) return;
-    postToFrame({ type: 'devices', phones: phones.map(p => ({ ...p, label: phoneLabel(p), art: phoneArt(p) })), current: routeEndpoint || current.ip,
+    postToFrame({ type: 'devices', phones: phones.map(p => ({ ...p, label: phoneLabel(p), art: phoneArt(p) })), current: current.ip,
       currentName: current.name, currentLabel: phoneLabel(current) });
   }
 
@@ -1476,7 +1477,7 @@
       cachedPhones = cachedPhones.filter(p => !received.has(p.ip));
     }
     sendDevices();
-    if (ip && (!phones.some(p => p.ip === routeEndpoint && p.online) ||
+    if (ip && (!phones.some(p => p.ip === ip && p.online) ||
         phones.some(p => p.route === 'lan' && p.discoverable && !oldLAN.has(p.ip)))) {
       clearTimeout(routeTimer);
       routeTimer = setTimeout(recoverRoute, 500);

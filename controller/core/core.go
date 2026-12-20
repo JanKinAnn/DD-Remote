@@ -120,6 +120,7 @@ type hub struct {
 	phones             []phone
 	clients            map[chan []byte]struct{}
 	lan                map[string]lanDevice
+	lanTransport       map[string]string
 	accountless        map[string]phone
 	presence           map[string]time.Time
 	presenceChecking   map[string]bool
@@ -137,7 +138,7 @@ type hub struct {
 func newHub(version string) *hub {
 	return &hub{
 		version: version, state: map[string]string{"state": "starting"}, phones: []phone{},
-		lan: map[string]lanDevice{}, accountless: map[string]phone{}, clients: map[chan []byte]struct{}{},
+		lan: map[string]lanDevice{}, lanTransport: map[string]string{}, accountless: map[string]phone{}, clients: map[chan []byte]struct{}{},
 		presence: map[string]time.Time{}, presenceChecking: map[string]bool{}, presenceChecked: map[string]bool{},
 		presenceWake:  make(chan struct{}, 1),
 		tailnetChecks: make(chan chan bool), tailnetDone: make(chan struct{}),
@@ -214,6 +215,11 @@ func (h *hub) snapshotLocked() []byte {
 		}
 	}
 	slices.SortFunc(phones, func(a, b phone) int { return strings.Compare(a.IP, b.IP) })
+	for i := range phones {
+		if phones[i].Route == "lan" && h.lanTransport[phones[i].IP] == "easytier" {
+			phones[i].Route = "easytier"
+		}
+	}
 	data, _ := json.Marshal(map[string]any{
 		"version": h.version, "revision": h.revision, "state": h.state, "phones": phones,
 	})
@@ -234,6 +240,31 @@ func (h *hub) hasPhone(ip string) bool {
 		}
 	}
 	return false
+}
+
+// setLANTransport records how the most recent LAN-address dial actually reached the phone.
+// A phone reached through EasyTier's SOCKS5 proxy is still a private LAN address on the phone's
+// own network, so the UI must not keep calling that route "same Wi-Fi".
+func (h *hub) setLANTransport(ip, route string) {
+	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil || !lanAddress(addr) {
+		return
+	}
+	norm := addr.String()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if route == "easytier" {
+		if h.lanTransport[norm] == route {
+			return
+		}
+		h.lanTransport[norm] = route
+	} else {
+		if _, ok := h.lanTransport[norm]; !ok {
+			return
+		}
+		delete(h.lanTransport, norm)
+	}
+	h.publishSnapshotLocked()
 }
 
 func (h *hub) phoneName(ip string) string {
@@ -1744,16 +1775,22 @@ func (ps *proxySet) dial(ctx context.Context, network, addr string) (net.Conn, e
 				return d.DialContext(dctx, "tcp4", address)
 			}
 			if conn, err := dialLanEndpoint(ctx, lanNetworks(), addr, shortDirect, shortRouted); err == nil {
+				ps.noteLANTransport(endpoint.Addr(), "lan")
 				return conn, nil
 			}
 			if ps.easyTier != nil {
 				if proxy, ok := ps.easyTier.SocksAddr(); ok {
 					if conn, err := easytier.OpenSocks5(ctx, proxy, addr); err == nil {
+						ps.noteLANTransport(endpoint.Addr(), "easytier")
 						return conn, nil
 					}
 				}
 			}
-			return dialLan(ctx, network, addr)
+			conn, err := dialLan(ctx, network, addr)
+			if err == nil {
+				ps.noteLANTransport(endpoint.Addr(), "lan")
+			}
+			return conn, err
 		}
 		if accountlessPrefix.Contains(endpoint.Addr()) {
 			if ps.accountless == nil || network != "tcp" || strconv.Itoa(int(endpoint.Port())) != phonePort {
@@ -1763,6 +1800,13 @@ func (ps *proxySet) dial(ctx context.Context, network, addr string) (net.Conn, e
 		}
 	}
 	return ps.server.Dial(ctx, network, addr)
+}
+
+func (ps *proxySet) noteLANTransport(addr netip.Addr, route string) {
+	if ps.hub == nil {
+		return
+	}
+	ps.hub.setLANTransport(addr.String(), route)
 }
 
 func proxyCookieName(port int) string {

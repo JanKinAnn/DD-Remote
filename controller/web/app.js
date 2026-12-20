@@ -58,7 +58,7 @@
       linkFailed: '连不上这台 Android 设备', linkFailedWhy: '请确认 Android 设备已联网、首页的远程控制已开启。DD远程 会继续在后台重试。',
       linkAttempt: n => n > 1 ? `第 ${n} 次尝试` : '',
       connectionTitle: '连接', stRoute: '线路', stRtt: '延迟', stFps: '帧率', stRate: '码率', stStream: '画面',
-      routeRtc: '直连', routeLocal: '同一 Wi‑Fi', routeDirect: '经 Tailscale · 直连', routeDerp: '经 Tailscale · 中转', routePeerRelay: '经 Tailscale · 中转',
+      routeRtc: '直连', routeLocal: '同一 Wi‑Fi', routeEasytier: 'EasyTier 组网', routeDirect: '经 Tailscale · 直连', routeDerp: '经 Tailscale · 中转', routePeerRelay: '经 Tailscale · 中转',
       routeTunnel: '经 Tailscale', routeAccountless: 'Tailcat（免登录）', routeTailcatDirect: '经 Tailcat · 直连', routeTailcatRelay: '经 Tailcat · 中转', routeWs: '网页连接', routeHttp: '网页连接（兼容模式）', otherPhone: '切换 Android 设备',
       settings: '设置', settingsDone: '完成', quality: '画质', resolution: '分辨率与方向',
       resPortrait: '竖屏分辨率', resLandscape: '横屏分辨率（平板规格）',
@@ -149,7 +149,7 @@
       linkFailed: "Can't reach this Android device", linkFailedWhy: 'Check that the Android device is online and Remote is turned on in its Home screen. DD-Remote keeps trying in the background.',
       linkAttempt: n => n > 1 ? `Attempt ${n}` : '',
       connectionTitle: 'Connection', stRoute: 'Route', stRtt: 'Latency', stFps: 'Frame rate', stRate: 'Bitrate', stStream: 'Picture',
-      routeRtc: 'Direct', routeLocal: 'Same Wi‑Fi', routeDirect: 'Via Tailscale · direct', routeDerp: 'Via Tailscale · relay', routePeerRelay: 'Via Tailscale · relay',
+      routeRtc: 'Direct', routeLocal: 'Same Wi‑Fi', routeEasytier: 'EasyTier network', routeDirect: 'Via Tailscale · direct', routeDerp: 'Via Tailscale · relay', routePeerRelay: 'Via Tailscale · relay',
       routeTunnel: 'Via Tailscale', routeAccountless: 'Tailcat (no sign-in)', routeTailcatDirect: 'Via Tailcat · direct', routeTailcatRelay: 'Via Tailcat · relay', routeWs: 'Web connection', routeHttp: 'Web connection (compatibility)', otherPhone: 'Switch Android device',
       settings: 'Settings', settingsDone: 'Done', quality: 'Picture quality', resolution: 'Resolution & orientation',
       resPortrait: 'Portrait sizes', resLandscape: 'Landscape sizes (tablet)',
@@ -216,7 +216,7 @@
     return resolveLang(langPref) === 'zh-CN' ? `${name}（${model}）` : `${name} (${model})`;
   }
   let words = DICTS[resolveLang(langPref)];
-  let tailnetRoutes = { accountless: words.routeAccountless, lan: words.routeLocal, direct: words.routeDirect, derp: words.routeDerp, peerRelay: words.routePeerRelay };
+  let tailnetRoutes = { accountless: words.routeAccountless, lan: words.routeLocal, easytier: words.routeEasytier, direct: words.routeDirect, derp: words.routeDerp, peerRelay: words.routePeerRelay };
   let appVersion = '';
 
   const $ = id => document.getElementById(id);
@@ -224,7 +224,7 @@
   function applyI18nDOM() {
     const code = resolveLang(langPref);
     words = DICTS[code];
-    tailnetRoutes = { accountless: words.routeAccountless, lan: words.routeLocal, direct: words.routeDirect, derp: words.routeDerp, peerRelay: words.routePeerRelay };
+    tailnetRoutes = { accountless: words.routeAccountless, lan: words.routeLocal, easytier: words.routeEasytier, direct: words.routeDirect, derp: words.routeDerp, peerRelay: words.routePeerRelay };
     document.title = words.brand;
     document.documentElement.lang = code;
     document.querySelectorAll('[data-i18n]').forEach(e => { const v = words[e.dataset.i18n]; if (typeof v === 'string') e.textContent = v; });
@@ -824,12 +824,23 @@
     showStats();
   }
 
+  function bareIp(value) {
+    const text = String(value || '').trim();
+    const bracketed = text.match(/^\[([^\]]+)\](?::\d+)?$/);
+    if (bracketed) return bracketed[1];
+    return text.replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, '$1');
+  }
+
+  function currentPhone() {
+    return devices.find(p => p.ip === currentIp);
+  }
+
   function videoRoute() {
     if (!videoTransport) return '–';
     // Both peers use STUN only. Video received on the data channel travels directly over ICE.
     if (videoTransport === 'rtc') return rtc?.path === 'lan' ? words.routeLan : rtc?.path === 'p2p' ? words.routeP2p : words.routeRtc;
     if (inApp) {
-      const phone = devices.find(p => p.ip === currentIp);
+      const phone = currentPhone();
       if (phone?.route === 'accountless') {
         if (phone.tailcatPath === 'direct') return words.routeTailcatDirect;
         if (phone.tailcatPath === 'derp') return words.routeTailcatRelay;
@@ -841,7 +852,7 @@
 
   function connectionStability() {
     if (linkKind !== null || !videoTransport) return null;
-    const phone = inApp ? devices.find(p => p.ip === currentIp) : null;
+    const phone = inApp ? currentPhone() : null;
     const relayed = videoTransport !== 'rtc' &&
       (phone?.route === 'derp' || phone?.route === 'peerRelay' || phone?.tailcatPath === 'derp');
     if (videoTransport === 'http') return { cls: 'err', label: words.stabPoor };
@@ -2777,7 +2788,7 @@
 
   function updateQuality() {
     if (!live()) return;
-    const phone = devices.find(p => p.ip === currentIp);
+    const phone = currentPhone();
     const limitTailcat = !rtcVideoCommitted && phone?.route === 'accountless' && phone.tailcatPath !== 'direct';
     const relay = !rtcVideoCommitted && (phone?.route === 'derp' || phone?.route === 'peerRelay');
     // Keep a detected weak-link cap during a temporary video fallback on the same peer.
@@ -3673,7 +3684,7 @@
     }
     if (e.data.type !== 'devices') return;
     devices = Array.isArray(e.data.phones) ? e.data.phones : [];
-    currentIp = e.data.current || '';
+    currentIp = bareIp(e.data.current || '');
     if (!phoneNamed && e.data.currentName) phoneName = String(e.data.currentLabel || e.data.currentName).replace(/^dd-remote-/i, '');
     renderDevices();
     showLink();

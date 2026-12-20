@@ -8,6 +8,13 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.6]
+
+- **Fixed controller route misreporting:** the controller now records which transport actually reaches a LAN address. When a mobile-network connection goes through the EasyTier network, the device status and connection route show "EasyTier network" instead of "Same Wi‑Fi"; a successful direct LAN connection switches back to "Same Wi‑Fi". Current-device IP matching against the device list was also fixed.
+- **Fixed the screen blinking loop and latency spikes after host screen-off:** removed the 0.3.5 zero-brightness foreground keep-alive activity and all heartbeat/screen-off relaunch logic. Only when the device has no secure lock screen, a controller connection performs a single wake → simulated swipe/key unlock of the non-secure keyguard → screen-off while keeping the session unlocked; the display is never woken again during that connection. Disconnecting restores the original keyguard setting and locks/turns the screen off; the next connection repeats the sequence. Devices with a secure lock screen password or biometrics are never woken or auto-unlocked and remain remotely usable.
+- Kept the Wi-Fi low-latency/high-performance locks, Doze/standby bucket and Xiaomi allowlist tuning.
+- Protocol-compatible; update both host and controller together.
+
 ## [0.3.5]
 
 - **No system screen lock or biometric checks:** the host only verifies its own access password, and leftover screen-lock/biometric auth strings were removed. Devices without a screen lock password can turn on remote control, pair and connect normally.

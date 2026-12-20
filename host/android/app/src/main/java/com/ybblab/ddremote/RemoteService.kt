@@ -4,6 +4,7 @@
 package com.ybblab.ddremote
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -28,6 +29,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -35,6 +38,7 @@ import java.util.concurrent.TimeUnit
 /** The always-on, visible session with lockscreen virtual-display recovery and live viewer status. */
 class RemoteService : Service() {
     private val executor = Executors.newSingleThreadScheduledExecutor()
+    private val powerExecutor = Executors.newSingleThreadExecutor()
     private var engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val serverLock = Any()
     private val mainHandler = Handler(android.os.Looper.getMainLooper())
@@ -54,14 +58,15 @@ class RemoteService : Service() {
     private var nextEngineLaunchAt = 0L
     private val app get() = application as RemoteApp
 
-    @Volatile private var sessionAwakeHoldStartedAt = 0L
+    @Volatile private var sessionPowerNeeded = false
+    @Volatile private var sessionPowerEngaged = false
+    @Volatile private var sessionPowerCallInFlight = false
+    @Volatile private var sessionPowerGeneration = 0L
+    @Volatile private var sessionPowerLatch: CountDownLatch? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (destroyed || intentionalStop) return
-            if (intent.action == Intent.ACTION_SCREEN_OFF) {
-                mainHandler.post { maybeEngageSessionAwake("screen-off") }
-            }
             val op = when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> "screen_locked"
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> "screen_unlocked"
@@ -170,10 +175,8 @@ class RemoteService : Service() {
     private fun keepSessionRunning() {
         if (destroyed || intentionalStop) return
         armStandby()
-        if (activeControllers.isNotEmpty() &&
-            getSystemService(PowerManager::class.java)?.isInteractive == false
-        ) {
-            mainHandler.post { maybeEngageSessionAwake("heartbeat") }
+        if (activeControllers.isNotEmpty() && sessionPowerNeeded && !sessionPowerEngaged) {
+            mainHandler.post { engageSessionPower("heartbeat") }
         }
         if (!NotificationGate.ready(this)) {
             mainHandler.post { if (!destroyed && !intentionalStop) stopSession(reason = STOP_REASON_NOTIFICATIONS) }
@@ -338,7 +341,7 @@ class RemoteService : Service() {
             app.tailnet.onBridgeClosed()
             recovery?.cancel(false)
             engineScope.cancel()
-            releaseSessionAwake()
+            releaseSessionPower("service-stop")
             releaseStandby()
             prefs.edit().putBoolean("active", false).apply()
         } finally {
@@ -376,52 +379,101 @@ class RemoteService : Service() {
 
     private fun controllersChanged(names: List<String>) {
         if (destroyed || intentionalStop) return
+        val wasEmpty = activeControllers.isEmpty()
         activeControllers = names
-        if (names.isEmpty()) releaseSessionAwake() else maybeEngageSessionAwake("controller-connected")
+        if (names.isEmpty()) {
+            releaseSessionPower("controller-disconnected")
+        } else if (wasEmpty || (!sessionPowerNeeded && !sessionPowerEngaged && !sessionPowerCallInFlight)) {
+            startSessionPowerForNewController()
+        }
         updateNotification()
     }
 
+    private fun deviceHasSecureLock(): Boolean = runCatching {
+        getSystemService(KeyguardManager::class.java)?.isDeviceSecure ?: true
+    }.getOrDefault(true)
+
+    private fun startSessionPowerForNewController() {
+        if (deviceHasSecureLock()) {
+            sessionPowerNeeded = false
+            android.util.Log.i("DDRemote", "session power: secure lock screen present, automatic unlock skipped")
+            return
+        }
+        sessionPowerNeeded = true
+        engageSessionPower("controller-connected")
+    }
+
     /**
-     * While a controller is connected and the physical display is off, keep a zero-brightness
-     * foreground activity alive. This keeps the system interactive and the app in the foreground
-     * so Android 14+ does not suspend Wi-Fi / discard the high-performance Wi-Fi lock. It never
-     * interacts with the device lock credential; the activity can be dismissed by touching it.
+     * For a host with no secure lock screen, asks the engine (running as shell) to wake once, dismiss
+     * the swipe keyguard, disable the keyguard for the connected session, and turn the panel off.
+     * It is tried once per connection; no heartbeat or screen-off broadcast ever wakes the display again.
      */
-    private fun maybeEngageSessionAwake(reason: String) {
-        if (destroyed || intentionalStop || activeControllers.isEmpty()) return
-        val pm = getSystemService(PowerManager::class.java) ?: return
-        if (pm.isInteractive) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (sessionAwakeWanted && now - sessionAwakeHoldStartedAt < 5_000L) return
-        sessionAwakeWanted = true
-        sessionAwakeHoldStartedAt = now
-        android.util.Log.i("DDRemote", "session awake engage ($reason)")
+    private fun engageSessionPower(reason: String) {
+        if (destroyed || intentionalStop || activeControllers.isEmpty() || !sessionPowerNeeded ||
+            sessionPowerEngaged || sessionPowerCallInFlight
+        ) return
+        val pm = getSystemService(PowerManager::class.java)
+        val km = getSystemService(KeyguardManager::class.java)
+        val screenOffOrLocked = pm?.isInteractive == false || km?.isKeyguardLocked == true
+        val keyguardLocked = km?.isKeyguardLocked == true
+        val generation = sessionPowerGeneration
+        sessionPowerCallInFlight = true
+        android.util.Log.i("DDRemote", "session power: unlock requested ($reason)")
         runCatching {
-            executor.execute {
-                if (destroyed || intentionalStop || activeControllers.isEmpty()) return@execute
-                val launched = if (app.bridge.ready()) {
-                    runCatching { app.bridge.call("session_awake").json.optBoolean("ok") }.getOrDefault(false)
-                } else false
-                if (!launched) {
+            powerExecutor.execute {
+                if (generation != sessionPowerGeneration || destroyed || activeControllers.isEmpty() || !sessionPowerNeeded) {
                     mainHandler.post {
-                        if (destroyed || intentionalStop) return@post
-                        runCatching {
-                            startActivity(
-                                Intent(this, SessionAwakeActivity::class.java).addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                                ),
-                            )
-                        }.onFailure { android.util.Log.w("DDRemote", "session awake launch failed", it) }
+                        if (generation == sessionPowerGeneration) sessionPowerCallInFlight = false
+                    }
+                    return@execute
+                }
+                val ok = runCatching {
+                    if (!app.bridge.ready()) return@runCatching false
+                    app.bridge.call(
+                        JSONObject().put("op", "session_unlock")
+                            .put("screenOff", screenOffOrLocked)
+                            .put("keyguard", keyguardLocked),
+                    ).json.optBoolean("ok")
+                }.getOrDefault(false)
+                mainHandler.post {
+                    if (generation != sessionPowerGeneration) return@post
+                    sessionPowerCallInFlight = false
+                    if (ok && !destroyed && !intentionalStop && activeControllers.isNotEmpty() && sessionPowerNeeded) {
+                        sessionPowerEngaged = true
+                        android.util.Log.i("DDRemote", "session power: unlock sequence queued")
                     }
                 }
             }
-        }.onFailure { android.util.Log.w("DDRemote", "session awake schedule failed", it) }
+        }.onFailure {
+            sessionPowerCallInFlight = false
+            android.util.Log.w("DDRemote", "session power schedule failed", it)
+        }
     }
 
-    private fun releaseSessionAwake() {
-        sessionAwakeWanted = false
-        sessionAwakeHoldStartedAt = 0L
-        SessionAwakeActivity.finishActive()
+    private fun releaseSessionPower(reason: String) {
+        val restore = sessionPowerEngaged || sessionPowerCallInFlight
+        sessionPowerGeneration++
+        sessionPowerNeeded = false
+        sessionPowerEngaged = false
+        sessionPowerCallInFlight = false
+        if (!restore) return
+        android.util.Log.i("DDRemote", "session power: restore requested ($reason)")
+        val latch = CountDownLatch(1)
+        sessionPowerLatch = latch
+        runCatching {
+            powerExecutor.execute {
+                try {
+                    if (app.bridge.ready()) app.bridge.call(JSONObject().put("op", "session_lock"))
+                } catch (error: Throwable) {
+                    android.util.Log.w("DDRemote", "session power restore failed", error)
+                } finally {
+                    latch.countDown()
+                }
+            }
+        }.onFailure {
+            latch.countDown()
+            android.util.Log.w("DDRemote", "session power restore schedule failed", it)
+        }
     }
 
     private fun nudgeTunnels() {
@@ -533,7 +585,7 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
-        releaseSessionAwake()
+        releaseSessionPower("service-destroyed")
         app.easytier.stop()
         app.accountless.stop()
         releaseStandby()
@@ -557,8 +609,11 @@ class RemoteService : Service() {
         }
         if (intentionalStop) {
             sendBroadcast(Intent(VirtualHomeActivity.ACTION_CLOSE).setPackage(packageName))
+            val restoreDone = sessionPowerLatch
             Thread({
-                // Do not kill a newly started session's engine if the owner already turned Remote back ON.
+                // Keep the shell engine alive long enough to restore the keyguard and lock the
+                // screen before asking it to stop; do not kill a newly started session's engine.
+                if (restoreDone != null) runCatching { restoreDone.await(8, TimeUnit.SECONDS) }
                 if (!app.sessions.enabled.value) runCatching { app.bridge.call("stop") }
             }, "remote-engine-stop").start()
             if (!app.sessions.enabled.value) {
@@ -566,6 +621,8 @@ class RemoteService : Service() {
                 state = State.IDLE
             }
         }
+        // Let an already queued restore task run to completion; shutdown() does not interrupt it.
+        powerExecutor.shutdown()
         executor.shutdownNow()
         engineScope.cancel()
         app.scope.launch(Dispatchers.IO) {
@@ -580,10 +637,6 @@ class RemoteService : Service() {
     enum class State { IDLE, STARTING, RUNNING, FAILED }
 
     companion object {
-        @Volatile private var sessionAwakeWanted = false
-
-        fun isSessionAwakeWanted(): Boolean = sessionAwakeWanted
-
         const val ACTION_START = "com.tyco.ddremote.START"
         const val ACTION_STOP = "com.tyco.ddremote.STOP"
         const val ACTION_USER_STOP = "com.tyco.ddremote.USER_STOP"
