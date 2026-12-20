@@ -16,7 +16,7 @@ android {
         minSdk = 26
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35
-        versionCode = 12
+        versionCode = 13
         // One version for every platform, kept in the repository's VERSION file.
         versionName = File(repo, "VERSION").readText().trim()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

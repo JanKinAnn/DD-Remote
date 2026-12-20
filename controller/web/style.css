@@ -10,7 +10,7 @@ body{background:var(--canvas);color:var(--ink);font:13.5px/19px var(--sans);over
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
-:root{--viewport-height:100vh;--pad:16px;--bar:52px;--safe-top:0px;--safe-right:0px;--safe-bottom:0px;--safe-left:0px;
+:root{--viewport-height:100vh;--pad:16px;--bar:48px;--safe-top:0px;--safe-right:0px;--safe-bottom:0px;--safe-left:0px;
   --bar-bottom:var(--safe-bottom);--bar-height:calc(var(--bar) + var(--bar-bottom))}
 :root.embedded{--pad:0px}
 @supports (height:100dvh){
@@ -141,10 +141,10 @@ button{cursor:pointer}
 .nav-side.left{grid-area:status;gap:6px}
 .nav-side.right{grid-area:actions;justify-content:flex-end}
 /* The session tools sit in one capsule like the navigation keys, so the bar reads as three groups of one height. */
-.nav-tools{display:flex;align-items:center;gap:2px;height:40px;padding:0 2px;border-radius:999px;background:var(--fill);border:.5px solid var(--card-border)}
+.nav-tools{display:flex;align-items:center;gap:2px;height:38px;padding:0 2px;border-radius:999px;background:var(--fill);border:.5px solid var(--card-border)}
 .nav-tools:not(:has(> :not([hidden]))){display:none}
 
-.nav-pill{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;max-width:100%;padding:0 12px;
+.nav-pill{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;max-width:100%;padding:0 12px;
   border:.5px solid var(--card-border);border-radius:999px;background:var(--fill);color:var(--ink2);
   transition:background .14s,border-color .14s,color .14s,transform .1s}
 .nav-pill:hover{background:var(--hover);color:var(--ink)}
@@ -159,11 +159,12 @@ button{cursor:pointer}
 .status-dot.warn{background:var(--warn);box-shadow:0 0 0 3px var(--warn-soft)}
 .status-dot.err{background:var(--err);box-shadow:0 0 0 3px var(--err-soft)}
 
-.nav-main{grid-area:navigation;justify-self:center;display:flex;align-items:center;gap:6px;height:40px;padding:0 2px;border-radius:999px;background:var(--fill);
+.nav-main{grid-area:navigation;justify-self:center;display:flex;align-items:center;gap:6px;height:38px;padding:0 2px;border-radius:999px;background:var(--fill);
   border:.5px solid var(--card-border)}
-.tool{position:relative;flex:none;display:grid;place-items:center;width:44px;height:36px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink);
+.tool{position:relative;flex:none;display:grid;place-items:center;width:44px;height:34px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--ink);
   transition:background .12s,color .12s,transform .1s}
 .tool:hover{background:var(--hover)}
+.tool:disabled{opacity:.45;pointer-events:none}
 .tool:active{transform:scale(.94)}
 .tool[aria-pressed="true"],.nav-main .tool[aria-expanded="true"]{background:var(--thumb);box-shadow:var(--thumb-shadow)}
 .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
@@ -184,10 +185,10 @@ button{cursor:pointer}
 /* A narrow window (a phone held upright) keeps one row: every control gets an equal share of the width,
    like a phone's own navigation bar, so the picture keeps the height. */
 @media(max-width:520px){
-  :root{--bar:50px}
+  :root{--bar:44px}
   .navbar{display:flex;align-items:center;gap:0;padding:0 max(4px,var(--safe-right)) var(--bar-bottom) max(4px,var(--safe-left))}
   .nav-side,.nav-main,.nav-tools{display:contents}
-  .navbar .tool,.navbar .nav-pill{flex:1 1 0;min-width:0;width:auto;height:42px;margin:0 2px}
+  .navbar .tool,.navbar .nav-pill{flex:1 1 0;min-width:0;width:auto;height:38px;margin:0 2px}
   .nav-side .nav-pill{justify-content:center;padding:0 4px;border:0;background:transparent}
   .nav-side .nav-pill.fair,.nav-side .nav-pill.poor{background:transparent}
   .tool.small{width:auto;color:var(--ink)}
@@ -204,7 +205,7 @@ button{cursor:pointer}
 :root.touch *{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 :root.touch .workspace{background:#000}
 /* Keep the controls above the Home indicator inside the bottom safe area. */
-:root.touch.ios-app{--bar:50px;--bar-bottom:min(var(--safe-bottom),12px)}
+:root.touch.ios-app{--bar:48px;--bar-bottom:min(var(--safe-bottom),12px)}
 :root.touch .navbar{background:#000;border-top:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;
   padding-left:max(16px,var(--safe-left));padding-right:max(16px,var(--safe-right))}
 :root.touch.ios-app.mobile-edge .navbar{background:transparent}
@@ -219,11 +220,11 @@ button{cursor:pointer}
 :root.touch .nav-side.left{justify-content:flex-start}
 :root.touch .nav-side.right{justify-content:flex-end}
 :root.touch .nav-main{flex:none;gap:6px;padding:0;background:transparent;border:0}
-:root.touch .navbar .tool{flex:0 1 40px;min-width:32px;width:40px;height:40px;margin:0}
-:root.touch .navbar .nav-pill{flex:none;width:auto;height:40px;margin:0;padding:0 4px;justify-content:flex-start}
+:root.touch .navbar .tool{flex:0 1 38px;min-width:32px;width:38px;height:38px;margin:0}
+:root.touch .navbar .nav-pill{flex:none;width:auto;height:38px;margin:0;padding:0 4px;justify-content:flex-start}
 @media(max-width:400px){
   :root.touch .nav-main{gap:0}
-  :root.touch .navbar .tool{flex-basis:36px;width:36px;min-width:30px}
+  :root.touch .navbar .tool{flex-basis:34px;width:34px;min-width:30px}
   :root.touch .navbar .nav-pill{padding:0 2px}
 }
 :root.touch .navbar .tool,:root.touch .navbar .nav-pill{color:rgba(255,255,255,.92);background:transparent;border:0;box-shadow:none}
@@ -588,8 +589,29 @@ button{cursor:pointer}
 
 @keyframes pop-up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-/* Auto landscape on an Android controller: fill the area above the control bar, while the system status bar
-   and our own bottom bar stay visible (no immersive full screen). */
-:root.mobile-edge.auto-landscape .stage{margin:var(--safe-top) var(--safe-right) 0 var(--safe-left)}
-:root.mobile-edge.auto-landscape .screen{border-radius:0}
-:root.mobile-edge.auto-landscape #video-canvas{object-fit:fill}
+/* Android controller during a remote session: the remote screen matches this device's physical display and fills
+   the whole window. The status bar is hidden; our bottom bar overlays the picture instead of taking a row. */
+:root.mobile-edge.controller-view .workspace{display:block}
+:root.mobile-edge.controller-view .stage{position:absolute;inset:0;margin:0;display:flex;align-items:stretch;justify-content:stretch}
+:root.mobile-edge.controller-view .screen{width:100%;height:100%;border-radius:0;background:#000;box-shadow:none}
+:root.mobile-edge.controller-view #video-canvas{object-fit:fill}
+:root.mobile-edge.controller-view .navbar{position:absolute;left:0;right:0;bottom:0;z-index:4;grid-row:auto;background:#000}
+:root.controller-view .local-home{padding-bottom:calc(var(--bar-height) + 10px)}
+:root.controller-view .link-cancel{bottom:calc(var(--bar-height) + 12px)}
+:root.controller-view .message{bottom:calc(var(--bar-height) + 10px)}
+/* Landscape full screen: the picture owns the entire display, bars stay hidden until summoned by the floating key. */
+:root.mobile-edge.landscape-full .navbar{visibility:hidden;pointer-events:none;opacity:0;background:rgba(0,0,0,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+:root.mobile-edge.landscape-full.landscape-bars .navbar{visibility:visible;pointer-events:auto;opacity:1}
+:root.mobile-edge.landscape-full.landscape-bars .workspace::after{content:"";position:absolute;left:0;right:0;top:0;
+  height:max(12px,calc(var(--safe-top) + 10px));z-index:3;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent)}
+:root.landscape-full:not(.landscape-bars) .message{bottom:16px}
+#fullscreen-btn .when-landscape{display:none}
+:root.landscape-full #fullscreen-btn .when-portrait{display:none}
+:root.landscape-full #fullscreen-btn .when-landscape{display:block}
+.landscape-fab{position:absolute;right:max(14px,var(--safe-right));bottom:max(14px,var(--safe-bottom));z-index:5;width:40px;height:40px;padding:0;
+  display:grid;place-items:center;border-radius:999px;border:.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.42);color:#fff;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:.72;
+  transition:opacity .12s,background .12s,bottom .12s}
+.landscape-fab:hover,.landscape-fab:active{opacity:1;background:rgba(0,0,0,.68)}
+.landscape-fab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#landscape-collapse[aria-expanded="true"]{background:var(--thumb);box-shadow:var(--thumb-shadow)}

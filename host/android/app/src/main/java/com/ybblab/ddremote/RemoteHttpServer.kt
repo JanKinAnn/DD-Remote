@@ -1372,7 +1372,7 @@ class RemoteHttpServer(
                 if (presetChanged || capChanged || bitrateChanged) applyQuality()
             }
             "touch", "tap", "swipe", "scroll", "text", "compose", "key", "keyev" -> session.submitInput(type, msg)
-            "status", "launch" -> {
+            "status", "launch", "restart_app" -> {
                 runCatching {
                     workers.execute {
                         if (!session.canUseSession()) return@execute
@@ -1460,6 +1460,14 @@ class RemoteHttpServer(
             reply.put("type", "launch_result")
             if (msg.has("requestId")) reply.put("requestId", msg.optLong("requestId"))
             reply
+        }
+        "restart_app" -> {
+            val reply = runCatching {
+                check(ensureDisplayReady(launchHome = false))
+                bridge.call(JSONObject().put("op", "restart_app")).json
+            }.getOrElse { JSONObject().put("ok", false).put("error", "engine_unavailable") }
+            if (reply.optBoolean("ok")) onAppOpening()
+            reply.put("type", "restart_result")
         }
         else -> null
     }
@@ -2671,8 +2679,8 @@ class RemoteHttpServer(
         private const val VIDEO_IDLE_TIMEOUT_MS = 30_000
         private const val LOCK_TOUCH_INTERVAL_MS = 30_000L
         private val USER_ACTIVITY_WS_TYPES = setOf(
-            "touch", "tap", "swipe", "scroll", "text", "compose", "key", "keyev", "launch", "display", "wallpaper", "wallpaper_remove",
-            "audio",
+            "touch", "tap", "swipe", "scroll", "text", "compose", "key", "keyev", "launch", "restart_app", "display",
+            "wallpaper", "wallpaper_remove", "audio",
         )
         private const val AUTH_FAIL_LOG_INTERVAL_MS = 10_000L
         private const val LEAK_LOG_INTERVAL_MS = 15_000L

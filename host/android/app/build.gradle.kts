@@ -16,7 +16,7 @@ android {
         minSdk = 33
         resourceConfigurations += listOf("en", "zh")
         targetSdk = 35
-        versionCode = 12
+        versionCode = 13
         // One version for every platform, kept in the repository's VERSION file.
         versionName = rootProject.file("../../VERSION").readText().trim()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

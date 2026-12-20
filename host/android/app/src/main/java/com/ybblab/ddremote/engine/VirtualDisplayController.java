@@ -996,6 +996,46 @@ final class VirtualDisplayController {
         return ok;
     }
 
+    /**
+     * Restarts the app currently visible on the virtual display, so it picks up a new screen shape from scratch.
+     * Its task is removed (and the process force-stopped when it has no other visible task) before relaunching
+     * the same activity. Returns the launched component, or null when no app task is in front.
+     */
+    synchronized String restartForegroundApp() {
+        int id = getDisplayId();
+        if (id <= Display.DEFAULT_DISPLAY) return null;
+        lastError = "";
+        DisplayContentInspector.TaskRef task;
+        try {
+            task = DisplayContentInspector.visibleAppTask(id, HOME);
+        } catch (Throwable t) {
+            Log.w(TAG, "could not query the foreground task", t);
+            return null;
+        }
+        if (task == null || !allowedPackages.contains(task.component.getPackageName())) return null;
+        try {
+            DisplayContentInspector.closeVirtualTask(id, task.id, task.component, HOME);
+        } catch (Throwable t) {
+            Log.w(TAG, "could not close the foreground task", t);
+            return null;
+        }
+        try {
+            Thread.sleep(180);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            if (!launchActivity(task.component)) {
+                throw new IllegalStateException(lastError == null || lastError.isEmpty()
+                        ? "Android could not restart the selected activity" : lastError);
+            }
+            return task.component.flattenToString();
+        } catch (Throwable t) {
+            fail("restart: " + safeMessage(t));
+            return null;
+        }
+    }
+
     Bundle inspect() {
         int id = getDisplayId();
         DisplayContentInspector.Snapshot snap = DisplayContentInspector.inspect(id);

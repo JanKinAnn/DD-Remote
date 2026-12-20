@@ -1503,6 +1503,8 @@
         return { type: 'native_keyboard', show: m.show === true };
       case 'status_bar':
         return { type: 'status_bar', darkIcons: m.darkIcons === true };
+      case 'system_bars':
+        return { type: 'system_bars', visible: m.visible === true };
       case 'orientation':
         return { type: 'orientation', value: ['landscape', 'portrait', 'restore'].includes(m.value) ? m.value : 'restore' };
       default:
@@ -1574,7 +1576,7 @@
         tellHost({ type: 'view_orientation', value });
         break;
       }
-      case 'screen': case 'pair': case 'plain': case 'remote_keyboard': case 'haptic': case 'native_keyboard': case 'status_bar': {
+      case 'screen': case 'pair': case 'plain': case 'remote_keyboard': case 'haptic': case 'native_keyboard': case 'status_bar': case 'system_bars': {
         const safe = sanitizeFrameHostMessage(m);
         if (safe) tellHost(safe);
         break;

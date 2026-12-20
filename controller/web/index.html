@@ -105,12 +105,26 @@
         </div>
         <div id="nav-right" class="nav-side right">
           <div class="nav-tools" role="group">
+            <button id="restart-landscape" class="tool small" type="button" data-tip="restartLandscape" hidden>
+              <svg viewBox="0 0 24 24"><rect x="7.5" y="3.5" width="9" height="17" rx="1.8"/><path d="M3.5 8.5A8.7 8.7 0 0 1 17 4.8M20.5 15.5A8.7 8.7 0 0 1 7 19.2"/><path d="M17 8.2V4.8h-3.4M7 15.8v3.4h3.4"/></svg>
+            </button>
+            <button id="fullscreen-btn" class="tool small" type="button" data-tip="fullscreen" aria-pressed="false" hidden>
+              <svg class="when-portrait" viewBox="0 0 24 24"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M8.5 20H4v-4.5M15.5 20H20v-4.5"/></svg>
+              <svg class="when-landscape" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>
+            </button>
+            <button id="landscape-collapse" class="tool small" type="button" data-tip="hideControls" aria-controls="navbar" aria-expanded="true" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5l6-6"/></svg>
+            </button>
             <button id="settings-btn" class="tool small" type="button" data-tip="settings" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.7 2.5-2 .9-2.4-.9-2 3.4 1.8 1.8v2.6L2.9 15l2 3.4 2.4-.9 2 .9.7 2.6h4l.7-2.6 2-.9 2.4.9 2-3.4-1.8-1.7v-2.6l1.8-1.8-2-3.4-2.4.9-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
       </footer>
+      <button id="landscape-fab" class="landscape-fab" type="button" data-tip="showControls" aria-controls="navbar" aria-expanded="false" hidden>
+        <svg class="when-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5 12 8.5l6 6"/></svg>
+        <svg class="when-bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5l6-6"/></svg>
+      </button>
 
 
       <div id="leak-banner" class="leak-banner" hidden data-i18n="leakWarning">Warning: an app window appeared on the Android device's physical screen.</div>
@@ -249,18 +263,6 @@
 
         <!-- Sub-page: Resolution & orientation (portrait: phone sizes; landscape: tablet sizes) -->
         <div id="settings-display" class="sheet-body" hidden>
-          <section class="sgroup">
-            <h3 class="g-title" data-i18n="autoOrientation">Rotate with apps</h3>
-            <div class="card">
-              <button id="auto-orientation" class="row" role="switch" aria-checked="true" type="button">
-                <span class="tile"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M9.5 18.5h5"/></svg></span>
-                <span class="text"><span class="t-body" data-i18n="autoOrientation">Rotate with apps</span></span>
-                <span class="switch" aria-hidden="true"></span>
-              </button>
-            </div>
-            <p class="g-foot" data-i18n="autoOrientationNote"></p>
-          </section>
-
           <section class="sgroup">
             <h3 class="g-title" data-i18n="orientation">Orientation</h3>
             <div id="orient" class="seg" role="radiogroup" aria-label="Orientation" data-aria="orientation">

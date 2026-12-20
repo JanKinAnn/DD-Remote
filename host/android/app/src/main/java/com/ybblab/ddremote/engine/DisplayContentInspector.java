@@ -80,6 +80,16 @@ final class DisplayContentInspector {
         return result;
     }
 
+    /** Topmost visible app task on a virtual display (the home task is ignored). */
+    static TaskRef visibleAppTask(int displayId, ComponentName home) throws ReflectiveOperationException {
+        if (displayId <= Display.DEFAULT_DISPLAY || home == null) return null;
+        for (Task task : tasksOnDisplay(displayId)) {
+            if (!task.visible || task.component == null || home.equals(task.component)) continue;
+            return new TaskRef(task.id, task.component);
+        }
+        return null;
+    }
+
     static boolean closeVirtualTask(int displayId, int taskId, ComponentName component, ComponentName home)
             throws ReflectiveOperationException {
         if (component == null || home.equals(component) || displayId <= Display.DEFAULT_DISPLAY) return false;
@@ -415,6 +425,16 @@ final class DisplayContentInspector {
             if (component != null) result.add(new Task(taskId, component, type.getField("visible").getBoolean(root)));
         }
         return result;
+    }
+
+    static final class TaskRef {
+        final int id;
+        final ComponentName component;
+
+        TaskRef(int id, ComponentName component) {
+            this.id = id;
+            this.component = component;
+        }
     }
 
     private static final class Task {

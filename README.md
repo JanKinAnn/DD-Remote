@@ -11,7 +11,7 @@
 随时随地，在电脑、平板或另一部手机上使用 Android 手机里的应用。<br />
 无需 Root · 不占 VPN · 没有服务器
 
-[下载 0.3.6](https://github.com/JanKinAnn/DD-Remote/releases) · [官网](https://dd-remote.ybblab.com)
+[下载 0.3.7](https://github.com/JanKinAnn/DD-Remote/releases) · [官网](https://dd-remote.ybblab.com)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-2563EB?style=flat-square)](LICENSE)
 ![Host](https://img.shields.io/badge/host-Android_13%2B-22A06B?style=flat-square)
@@ -32,7 +32,7 @@
 - **只开允许的应用**：未勾选的应用不传画面，也不接受点击
 - **就近直连**：同一 Wi‑Fi 局域网直连，跨网 WebRTC 点对点，加密中转兜底
 - **零服务器**：内置 Tailscale，无需另装、不占 VPN，也没有 DD远程账号
-- **四端一致**：macOS、Windows、Linux、Android 共用一套界面（0.3.6 不提供 iOS 包）
+- **四端一致**：macOS、Windows、Linux、Android 共用一套界面（0.3.7 不提供 iOS 包）
 - **自动横屏与 EasyTier 组网**：进入横屏应用自动调整画面比例并铺满画面（Android 控制端不进入沉浸式全屏）；两端内置无 TUN EasyTier，局域网直连失败后回退组网
 
 ## 工作原理
@@ -54,8 +54,8 @@
 
 ## 开始
 
-1. 从 [Releases](https://github.com/JanKinAnn/DD-Remote/releases) 下载 0.3.6。被控设备装 `Host`（Android 13+），操作设备装 `Controller`。Android APK 支持 64 位 `arm64-v8a` 与 `x86_64`。
-2. 被控端默认远程端口为 47820（占用时自动切换），请同时更新两端。0.3.6 不提供 iOS/iPadOS 安装包。
+1. 从 [Releases](https://github.com/JanKinAnn/DD-Remote/releases) 下载 0.3.7。被控设备装 `Host`（Android 13+），操作设备装 `Controller`。Android APK 支持 64 位 `arm64-v8a` 与 `x86_64`。
+2. 被控端默认远程端口为 47820（占用时自动切换），请同时更新两端。0.3.7 不提供 iOS/iPadOS 安装包。
 
 ## 构建
 

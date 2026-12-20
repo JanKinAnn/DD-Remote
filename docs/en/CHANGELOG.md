@@ -8,6 +8,13 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.7]
+
+- **Controller landscape is now manual and fills the screen:** opening an app no longer rotates automatically. Portrait sessions hide the system status bar and match the remote resolution to the controller's portrait physical display, with the bottom bar overlaying the picture at a lower height.
+- **New "Restart in landscape" and "Full screen" buttons in the bottom bar:** "Restart in landscape" first switches to the controller's landscape resolution and then restarts the current app so it can relayout for the larger screen. Landscape hides the status bar and bottom bar by default; a floating button in the bottom-right corner summons them over the picture without squeezing it, and a collapse button on the expanded bar hides them back into the floating button. In landscape the full-screen button becomes "Exit full screen", returning to portrait and the controller's portrait resolution.
+- **Task manager:** tapping any blank area of the virtual desktop task manager now dismisses it, instead of requiring the close button in the top-right corner.
+- Removed the "Rotate with apps" setting. Protocol-compatible; update both host and controller together.
+
 ## [0.3.6]
 
 - **Fixed controller route misreporting:** the controller now records which transport actually reaches a LAN address. When a mobile-network connection goes through the EasyTier network, the device status and connection route show "EasyTier network" instead of "Same Wi‑Fi"; a successful direct LAN connection switches back to "Same Wi‑Fi". Current-device IP matching against the device list was also fixed.

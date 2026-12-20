@@ -27,7 +27,9 @@
       forget: '取消配对这台 Android 设备', forgetConfirm: '取消配对', cancel: '取消', forgetAsk: '取消配对这台 Android 设备？这台控制端将清除本地凭据，下次连接需要重新配对。',
       waitingFrame: '正在连接虚拟屏幕…', screenReady: '虚拟屏幕',
       openApp: '打开应用', openHelp: '从允许的应用中选择一个，在虚拟屏幕上打开。', apps: '应用', open: '打开应用', controls: '文字',
-      back: '返回', home: '桌面', recents: '多任务', fullscreen: '全屏', keyboard: '键盘', screenInput: '投屏输入',
+      back: '返回', home: '桌面', recents: '多任务', fullscreen: '全屏', exitFullscreen: '退出全屏', keyboard: '键盘', screenInput: '投屏输入',
+      restartLandscape: '重启并横屏', showControls: '显示控制栏', hideControls: '隐藏控制栏',
+      restartLandscapeFailed: '没能重启当前应用，请先打开一个应用再试。', noForegroundApp: '虚拟屏幕上没有正在运行的应用。',
       tasks: '任务管理', done: '关闭面板', tasksLoading: '正在读取虚拟屏幕的任务…', tasksEmpty: '虚拟屏幕没有打开的应用。',
       tasksFailed: '暂时无法读取任务。', taskClose: '关闭', taskCloseLabel: n => `关闭 ${n}`, taskOpenLabel: n => `切换到 ${n}`, taskOpenFailed: '没能切换到这个应用，请重试。', taskCloseFailed: '应用没能关闭，请重试。',
       tasksClear: '清理全部', tasksClearing: '正在清理应用…', tasksClearFailed: '部分应用未能关闭，可以重试。',
@@ -66,8 +68,7 @@
       fitScreen: '适配本机屏幕', fitNote: '虚拟屏幕跟随这台设备的屏幕形状和大小，画面铺满底栏以上的区域；旋转这台设备时一起旋转。',
       landscapeNote: '横屏按常见平板规格（16:10，最小宽度 800dp）显示，应用会使用大屏布局。部分应用只在启动时读取布局，切换后如未生效，可在任务管理中关闭再打开。',
       orientation: '方向', portrait: '竖屏', landscape: '横屏', apply: '应用',
-      autoOrientation: '跟随应用自动横屏', autoOrientationNote: '控制画面随前景应用自动切换横竖屏，并按控制端可用区域自动铺满；不隐藏状态栏和底部控制栏，不进入沉浸式全屏。电脑和 Mac 只调整画面比例。关闭后保持你手动设置的固定分辨率。',
-      wallpaper: '虚拟桌面', wpTitle: '壁纸', homeLayout: '布局', homeGrid: '图标', homeList: '列表', homeMore: '更多应用',
+            wallpaper: '虚拟桌面', wpTitle: '壁纸', homeLayout: '布局', homeGrid: '图标', homeList: '列表', homeMore: '更多应用',
       homeLayoutFoot: '列表按 A 到 Z 排列全部应用，类似应用资源库。只影响这台控制端上的桌面。', wallpaperNote: '显示在 Android 设备的独立虚拟桌面上。',
       wpCobalt: '澄蓝', wpObsidian: '曜石', wpAurora: '极光', wpIris: '暮紫', wpSunset: '晚霞', wpGlacier: '冰川',
       wpCustomTitle: '我的壁纸', wpAdd: '添加图片', wpCustom: '自定义图片', wpRemove: '删除这张壁纸', wpUploading: '正在上传…',
@@ -118,7 +119,9 @@
       forget: 'Unpair this Android device', forgetConfirm: 'Unpair', cancel: 'Cancel', forgetAsk: 'Unpair this Android device? Local credentials will be cleared and a new pairing code will be needed next time.',
       waitingFrame: 'Connecting to virtual screen…', screenReady: 'Virtual screen',
       openApp: 'Open an app', openHelp: 'Choose an allowed app to open on the virtual screen.', apps: 'Apps', open: 'Open app', controls: 'Text',
-      back: 'Back', home: 'Home', recents: 'Recents', fullscreen: 'Full', keyboard: 'Keyboard', screenInput: 'Remote screen input',
+      back: 'Back', home: 'Home', recents: 'Recents', fullscreen: 'Full', exitFullscreen: 'Exit full screen', keyboard: 'Keyboard', screenInput: 'Remote screen input',
+      restartLandscape: 'Restart in landscape', showControls: 'Show controls', hideControls: 'Hide controls',
+      restartLandscapeFailed: 'Could not restart the current app. Open an app first and try again.', noForegroundApp: 'No app is running on the virtual screen.',
       tasks: 'Task manager', done: 'Close panel', tasksLoading: 'Loading virtual screen tasks…', tasksEmpty: 'No apps are open on the virtual screen.',
       tasksFailed: 'Could not load tasks.', taskClose: 'Close', taskCloseLabel: n => `Close ${n}`, taskOpenLabel: n => `Switch to ${n}`, taskOpenFailed: 'Could not switch to this app. Try again.', taskCloseFailed: 'Could not close the app. Try again.',
       tasksClear: 'Clear all', tasksClearing: 'Closing apps…', tasksClearFailed: 'Some apps could not be closed. Try again.',
@@ -157,8 +160,7 @@
       fitScreen: 'Fit this screen', fitNote: "The virtual screen takes this device's screen shape and size, so the picture fills the space above the bar and turns when this device turns.",
       landscapeNote: 'Landscape uses common tablet sizes (16:10, 800dp smallest width), so apps show their large-screen layouts. Apps that read the layout only at launch switch after you close and reopen them from Task manager.',
       orientation: 'Orientation', portrait: 'Portrait', landscape: 'Landscape', apply: 'Apply',
-      autoOrientation: 'Rotate with apps', autoOrientationNote: 'Rotates the remote picture with the foreground app and fills the controller area, keeping the status bar and bottom controls visible instead of entering immersive full screen. Computers and Macs only reshape the picture. Turn off to keep a manual fixed resolution.',
-      wallpaper: 'Virtual desktop', wpTitle: 'Wallpaper', homeLayout: 'Layout', homeGrid: 'Icons', homeList: 'List', homeMore: 'More apps',
+            wallpaper: 'Virtual desktop', wpTitle: 'Wallpaper', homeLayout: 'Layout', homeGrid: 'Icons', homeList: 'List', homeMore: 'More apps',
       homeLayoutFoot: 'List shows every app A to Z, like an app library. Applies to the desktop on this controller.', wallpaperNote: "Shown on the Android device's separate virtual home screen.",
       wpCobalt: 'Cobalt', wpObsidian: 'Obsidian', wpAurora: 'Aurora', wpIris: 'Iris', wpSunset: 'Sunset', wpGlacier: 'Glacier',
       wpCustomTitle: 'My wallpapers', wpAdd: 'Add a picture', wpCustom: 'Custom picture', wpRemove: 'Delete this wallpaper', wpUploading: 'Uploading…',
@@ -1646,7 +1648,10 @@
           phone.custom = !!msg.custom;
         }
         setDisplaySize(msg.width, msg.height);
-        if (msg.type === 'status') scheduleFit();
+        if (msg.type === 'status') {
+          scheduleFit();
+          if (orientationCapable && live() && !controllerView && !workspace.hidden) activateControllerView();
+        }
         let homeVisible = false;
         if (typeof msg.home === 'boolean') {
           const top = typeof msg.topComponent === 'string' ? msg.topComponent : '';
@@ -1672,6 +1677,17 @@
       }
       if (msg.type === 'apps_changed') { loadLocalApps(); return; }
       if (msg.type === 'home') { setPhoneHome(msg.visible === true); return; }
+      if (msg.type === 'restart_result') {
+        restartInFlight = false;
+        updateControllerButtons();
+        if (!msg.ok) {
+          const failure = String(msg.error || '');
+          showNote(failure.includes('no_foreground_app') ? words.noForegroundApp : words.restartLandscapeFailed);
+        } else {
+          out.send(JSON.stringify({ type: 'status' }));
+        }
+        return;
+      }
       if (msg.type === 'launch_result') {
         if (msg.leakedToDefaultDisplay === true) leakBanner.hidden = false;
         if (!homeLaunch || (msg.requestId !== undefined && msg.requestId !== homeLaunch.id)) return;
@@ -2030,6 +2046,7 @@
         probeLinks();
         if (!pingTimer) pingTimer = setInterval(probeLinks, 1500);
         statusTimer = setInterval(() => { if (live()) socket.send(JSON.stringify({ type: 'status' })); }, 10000);
+        if (orientationCapable && !controllerView && !workspace.hidden) activateControllerView();
       } else if (!handleRtcSignal(msg)) {
         handleServerMessage(msg, 'ws');
       }
@@ -2228,9 +2245,9 @@
   $('home').addEventListener('click', () => sendWsOrRest({ type: 'key', key: 3 }, 'key', { key: 3 }));
   function point(event) {
     const box = screen.getBoundingClientRect();
-    // Auto landscape stretches the matched-size picture over the stage; other modes keep its aspect ratio
-    // inside the frame (contain), so map from the picture there, not from the frame.
-    if (edgeToEdge && document.documentElement.classList.contains('auto-landscape') && !canvas.hidden) {
+    // In controller-fill mode the remote screen fills the whole viewport and stretches to match it; map taps
+    // linearly over the frame, not inside a letterboxed picture.
+    if (edgeToEdge && document.documentElement.classList.contains('controller-view') && !canvas.hidden) {
       return {
         x: Math.max(0, Math.min(displayW - 1, Math.floor((event.clientX - box.left) * displayW / box.width))),
         y: Math.max(0, Math.min(displayH - 1, Math.floor((event.clientY - box.top) * displayH / box.height)))
@@ -2875,7 +2892,7 @@
     return box.width >= box.height ? { w: long, h: short, dpi } : { w: short, h: long, dpi };
   }
   function applyFit() {
-    if (!fitScreen || autoOrientation || !live() || keyboardInset > 0) return;
+    if (!fitScreen || controllerView || !live() || keyboardInset > 0) return;
     // Space taken from the bottom alone (the on-screen keyboard, also while it slides away) leaves the virtual
     // screen as it is; turning this device always changes the width, and the space coming back fits again.
     const box = stage.getBoundingClientRect();
@@ -2894,8 +2911,7 @@
     sendDisplay(size.w, size.h, size.dpi);
   }
   function scheduleFit() {
-    if (autoOrientation) { scheduleAutoFit(); return; }
-    if (!fitScreen) return;
+    if (controllerView || !fitScreen) return;
     clearTimeout(fitTimer);
     fitTimer = setTimeout(applyFit, 350);
   }
@@ -2950,165 +2966,233 @@
   function resetDisplay(temporary = false) {
     if (live()) out.send(JSON.stringify({ type: 'display', reset: true, temporary }));
   }
-  // ---- automatic orientation: follows the reliable foreground activity hint without trusting rotation guesses.
-  const AUTO_ORIENT_KEY = 'dd-remote-auto-orientation';
-  let autoOrientation = true;
-  try { autoOrientation = localStorage.getItem(AUTO_ORIENT_KEY) !== '0'; } catch (_) {}
+  // ---- controller full-screen fill: on an Android controller the remote screen matches this device's physical display.
+  // Portrait shows the bottom bar over the picture; landscape is entered only by the user, hides both system status
+  // bar and bottom bar, and summons them with the floating key. Status bar is hidden in both orientations.
   let orientationHint = 'unknown';
-  let autoBaseline = null; // { w, h, dpi, fit } from before the first automatic temporary resize
-  let autoLastOrientation = '';
-  let autoPendingOrientation = '';
-  let autoOrientationTarget = '';
-  let autoFitAsked = '';
-  let autoFitTimer = 0;
-  let orientationTimer = 0;
   let orientationCapable = false;
-
-  function updateAutoOrientationButton() {
-    const btn = $('auto-orientation');
-    if (!btn) return;
-    btn.setAttribute('aria-checked', String(autoOrientation));
-  }
+  let controllerView = false;
+  let controllerOrientation = 'portrait';
+  let landscapeBars = false;
+  let controllerTransition = 0;
+  let controllerResolutionAsked = '';
+  let restartInFlight = false;
+  let restartTimer = 0;
   function tellNativeOrientation(value) {
     tellHost({ type: 'orientation', value });
   }
+  function tellSystemBars(visible) {
+    tellHost({ type: 'system_bars', visible });
+  }
   function noteOrientationHint(hint, homeVisible, hasHomeFlag) {
-    if (!live() || workspace.hidden) return;
     let normalized = hint === 'landscape' || hint === 'portrait' || hint === 'home' ? hint : '';
     if (hasHomeFlag && homeVisible) normalized = 'home';
-    if (!normalized || normalized === 'unknown') return; // unknown keeps the last reliable orientation
-    orientationHint = normalized;
-    if (!autoOrientation) return;
-    const target = normalized === 'landscape' ? 'landscape' : 'portrait';
-    if (target === autoLastOrientation && target === autoPendingOrientation) return;
-    autoPendingOrientation = target;
-    clearTimeout(orientationTimer);
-    if (target === autoLastOrientation) return;
-    orientationTimer = setTimeout(() => {
-      orientationTimer = 0;
-      if (!live() || !autoOrientation || workspace.hidden) return;
-      applyAutoOrientation(autoPendingOrientation);
-    }, 420);
+    if (normalized) orientationHint = normalized;
   }
-  // Auto orientation sizes the remote display to the controller's available area (the stage above our own
-  // control bar), so the picture fills the screen without letterboxing. The controller rotates on Android
-  // while its status bar and control bar stay visible; desktop shells keep their window and only reshape.
-  function autoTargetSize(target) {
-    if (!phone || !stage) return null;
-    const box = stage.getBoundingClientRect();
-    const cssShort = Math.min(box.width, box.height), cssLong = Math.max(box.width, box.height);
-    if (cssShort < 120) return null;
-    // On an Android controller the Activity rotates asynchronously; wait until the stage really has the
-    // requested orientation before asking the host for a new size.
-    if (orientationCapable && ((target === 'landscape') !== (box.width >= box.height))) return null;
-    let short = Math.min(phone.w, phone.h, Math.round(cssShort * (window.devicePixelRatio || 1)));
-    let long = short * cssLong / cssShort;
-    const scale = Math.min(1, 3840 / long, Math.sqrt(4_600_000 / (short * long)));
-    short = evenInt(short * scale); long = evenInt(long * scale);
-    if (short < 360) return null;
-    const dpi = Math.max(120, Math.min(640, Math.round(short * 160 / cssShort)));
-    return target === 'landscape' ? { w: long, h: short, dpi } : { w: short, h: long, dpi };
-  }
-  function applyAutoFit() {
-    if (!autoOrientation || !live() || workspace.hidden || keyboardInset > 0) return;
-    const target = autoOrientationTarget || (orientationHint === 'landscape' ? 'landscape' : 'portrait');
-    const size = autoTargetSize(target);
-    if (!size) return;
-    const same = Math.abs(displayW - size.w) <= 2 && Math.abs(displayH - size.h) <= 2
-      && (!displayDpi || Math.abs(displayDpi - size.dpi) <= 4);
-    if (same) return;
-    // Ask once per shape, so a refused size does not start a tug of war.
-    const key = `${size.w}x${size.h}@${size.dpi}`;
-    if (key === autoFitAsked) return;
-    autoFitAsked = key;
-    sendDisplay(size.w, size.h, size.dpi, true);
-  }
-  function scheduleAutoFit() {
-    if (!autoOrientation) return;
-    clearTimeout(autoFitTimer);
-    autoFitTimer = setTimeout(() => { autoFitTimer = 0; applyAutoFit(); }, 200);
-  }
-  function applyAutoOrientation(target) {
-    if (!live() || !autoOrientation || (target !== 'landscape' && target !== 'portrait')) return;
-    if (!autoBaseline) autoBaseline = { w: displayW, h: displayH, dpi: displayDpi || 0, fit: fitScreen };
-    autoLastOrientation = target;
-    autoPendingOrientation = '';
-    autoOrientationTarget = target;
-    document.documentElement.classList.toggle('auto-landscape', target === 'landscape');
-    tellNativeOrientation(target);
-    scheduleAutoFit();
-  }
-  function clearAutoPending() {
-    clearTimeout(orientationTimer);
-    orientationTimer = 0;
-    clearTimeout(autoFitTimer);
-    autoFitTimer = 0;
-    autoPendingOrientation = '';
-  }
-  function leaveAutoOrientation() {
-    autoOrientationTarget = '';
-    autoFitAsked = '';
-    document.documentElement.classList.remove('auto-landscape');
-  }
-  function setAutoOrientation(enabled, restore = true) {
-    enabled = !!enabled;
-    const changed = autoOrientation !== enabled;
-    autoOrientation = enabled;
-    try { localStorage.setItem(AUTO_ORIENT_KEY, enabled ? '1' : '0'); } catch (_) {}
-    updateAutoOrientationButton();
-    updateSizeControls();
-    if (!enabled) {
-      clearAutoPending();
-      tellNativeOrientation('restore');
-      leaveAutoOrientation();
-      const baseline = autoBaseline;
-      autoBaseline = null;
-      autoLastOrientation = '';
-      if (restore && changed && live()) {
-        if (baseline && baseline.fit && touchController) {
-          fitAsked = ''; fitBox = null; scheduleFit();
-        } else if (baseline) {
-          sendDisplay(baseline.w, baseline.h, baseline.dpi, true);
-        }
-      }
-    } else if (live()) {
-      autoBaseline = { w: displayW, h: displayH, dpi: displayDpi || 0, fit: fitScreen };
-      if (orientationHint !== 'unknown') {
-        const target = orientationHint === 'landscape' ? 'landscape' : 'portrait';
-        autoPendingOrientation = target;
-        clearTimeout(orientationTimer);
-        orientationTimer = setTimeout(() => { orientationTimer = 0; applyAutoOrientation(target); }, 420);
-      } else {
-        scheduleAutoFit();
-      }
+  function setTipLabel(el, key) {
+    if (!el) return;
+    el.dataset.tip = key;
+    const label = words[key];
+    if (typeof label === 'string') {
+      el.dataset.label = label;
+      el.setAttribute('aria-label', label);
     }
   }
-  // A manual resolution choice always wins and turns automatic rotation off, keeping the chosen size fixed.
+  function updateControllerButtons() {
+    const root = document.documentElement;
+    const landscape = controllerView && controllerOrientation === 'landscape';
+    root.classList.toggle('controller-view', controllerView);
+    root.classList.toggle('landscape-full', landscape);
+    root.classList.toggle('portrait-full', controllerView && !landscape);
+    root.classList.toggle('landscape-bars', landscape && landscapeBars);
+    const restart = $('restart-landscape');
+    if (restart) {
+      restart.hidden = !controllerView;
+      restart.disabled = restartInFlight;
+      restart.setAttribute('aria-busy', String(restartInFlight));
+    }
+    const fullscreen = $('fullscreen-btn');
+    if (fullscreen) {
+      fullscreen.hidden = !controllerView;
+      fullscreen.setAttribute('aria-pressed', String(landscape));
+      setTipLabel(fullscreen, landscape ? 'exitFullscreen' : 'fullscreen');
+    }
+    const collapse = $('landscape-collapse');
+    if (collapse) {
+      collapse.hidden = !(landscape && landscapeBars);
+      setTipLabel(collapse, 'hideControls');
+    }
+    const fab = $('landscape-fab');
+    if (fab) {
+      fab.hidden = !landscape || landscapeBars;
+      fab.setAttribute('aria-expanded', String(landscape && landscapeBars));
+      setTipLabel(fab, 'showControls');
+    }
+  }
+  function controllerPhysicalSize(landscape) {
+    const dpr = window.devicePixelRatio || 1;
+    let w = innerWidth * dpr, h = innerHeight * dpr;
+    if (landscape === (w < h)) { const t = w; w = h; h = t; }
+    const scale = Math.min(1, 3840 / Math.max(w, h), Math.sqrt(4_600_000 / (w * h)));
+    w = evenInt(w * scale);
+    h = evenInt(h * scale);
+    const cssShort = Math.max(1, Math.min(innerWidth, innerHeight));
+    const dpi = Math.max(120, Math.min(640, Math.round((Math.min(w, h) / cssShort) * 160)));
+    return { w, h, dpi };
+  }
+  function sendControllerResolution(landscape) {
+    if (!live() || !controllerView) return;
+    const size = controllerPhysicalSize(landscape);
+    if (size.w < 360 || size.h < 360) return;
+    const key = `${size.w}x${size.h}@${size.dpi}:${landscape ? 'l' : 'p'}`;
+    if (key === controllerResolutionAsked) return;
+    controllerResolutionAsked = key;
+    sendDisplay(size.w, size.h, size.dpi, true);
+  }
+  function whenOrientationSettles(landscape, token, done) {
+    const started = performance.now();
+    let lastW = 0, lastH = 0, stableSince = 0;
+    function check() {
+      if (token !== controllerTransition || !controllerView) return;
+      const now = performance.now();
+      const matches = landscape ? innerWidth > innerHeight : innerHeight >= innerWidth;
+      if (matches && edgeToEdge && innerWidth === lastW && innerHeight === lastH) {
+        if (now - stableSince >= 100) { done(true); return; }
+      } else {
+        lastW = innerWidth; lastH = innerHeight; stableSince = now;
+      }
+      if (now - started > 2400) { done(false); return; }
+      setTimeout(check, 40);
+    }
+    setTimeout(check, 30);
+  }
+  function activateControllerView() {
+    if (!orientationCapable || !live() || workspace.hidden) return;
+    if (controllerView) return;
+    controllerView = true;
+    controllerOrientation = 'portrait';
+    landscapeBars = false;
+    controllerResolutionAsked = '';
+    const token = ++controllerTransition;
+    updateControllerButtons();
+    // Make the WebView span the whole physical display before measuring its resolution.
+    reportScreenSize(navbar.offsetHeight || 0);
+    tellNativeOrientation('portrait');
+    tellSystemBars(false);
+    whenOrientationSettles(false, token, ok => {
+      if (token !== controllerTransition || !controllerView) return;
+      if (ok) sendControllerResolution(false);
+    });
+  }
+  function leaveControllerView(restoreNative) {
+    const was = controllerView;
+    controllerView = false;
+    controllerOrientation = 'portrait';
+    landscapeBars = false;
+    controllerResolutionAsked = '';
+    controllerTransition++;
+    clearTimeout(restartTimer);
+    restartTimer = 0;
+    restartInFlight = false;
+    updateControllerButtons();
+    if (was || restoreNative) {
+      tellNativeOrientation('restore');
+      tellSystemBars(true);
+    }
+  }
+  function sendRestartApp() {
+    if (!live() || !controllerView) return;
+    if (restartInFlight) return;
+    restartInFlight = true;
+    updateControllerButtons();
+    out.send(JSON.stringify({ type: 'restart_app' }));
+    clearTimeout(restartTimer);
+    restartTimer = setTimeout(() => {
+      restartInFlight = false;
+      updateControllerButtons();
+    }, 8000);
+  }
+  function enterLandscapeFullscreen(restartApp = false) {
+    if (!controllerView || !live()) return;
+    controllerOrientation = 'landscape';
+    landscapeBars = false;
+    controllerResolutionAsked = '';
+    const token = ++controllerTransition;
+    updateControllerButtons();
+    tellNativeOrientation('landscape');
+    tellSystemBars(false);
+    whenOrientationSettles(true, token, ok => {
+      if (token !== controllerTransition || !controllerView) return;
+      if (!ok) {
+        showNote(words.operationFailed);
+        exitLandscapeFullscreen();
+        return;
+      }
+      sendControllerResolution(true);
+      if (restartApp) sendRestartApp();
+    });
+  }
+  function exitLandscapeFullscreen() {
+    if (!controllerView || !live()) return;
+    controllerOrientation = 'portrait';
+    landscapeBars = false;
+    controllerResolutionAsked = '';
+    const token = ++controllerTransition;
+    updateControllerButtons();
+    tellNativeOrientation('portrait');
+    tellSystemBars(false);
+    whenOrientationSettles(false, token, ok => {
+      if (token !== controllerTransition || !controllerView) return;
+      if (ok) sendControllerResolution(false);
+    });
+  }
+  function setLandscapeBars(show) {
+    if (!controllerView || controllerOrientation !== 'landscape') return;
+    landscapeBars = !!show;
+    updateControllerButtons();
+    tellSystemBars(landscapeBars);
+    updateStatusBar();
+  }
+  // A manual resolution choice leaves the controller-fill mode and keeps the old manual layout behaviour.
   function disableAutoForManualChoice() {
-    if (!autoOrientation) return;
-    clearAutoPending();
-    autoOrientation = false;
-    try { localStorage.setItem(AUTO_ORIENT_KEY, '0'); } catch (_) {}
-    autoBaseline = null;
-    autoLastOrientation = '';
-    tellNativeOrientation('restore');
-    leaveAutoOrientation();
-    updateAutoOrientationButton();
+    if (controllerView) leaveControllerView(true);
   }
-  updateAutoOrientationButton();
-  $('auto-orientation')?.addEventListener('click', () => {
-    setAutoOrientation(!autoOrientation, true);
-  });
-
+  // Called when a session starts or ends; closes any full-screen landscape state and restores the system bars.
   function resetAutoSession() {
-    clearAutoPending();
+    controllerTransition++;
+    clearTimeout(restartTimer);
+    restartTimer = 0;
+    restartInFlight = false;
+    controllerResolutionAsked = '';
     orientationHint = 'unknown';
-    autoBaseline = null;
-    autoLastOrientation = '';
-    leaveAutoOrientation();
+    landscapeBars = false;
+    controllerOrientation = 'portrait';
+    const was = controllerView;
+    controllerView = false;
+    updateControllerButtons();
     tellNativeOrientation('restore');
-    updateAutoOrientationButton();
+    tellSystemBars(true);
+    if (was) clearTimeout(fitTimer);
   }
+  $('restart-landscape')?.addEventListener('click', () => {
+    if (!controllerView || !live() || restartInFlight) return;
+    if (controllerOrientation === 'landscape') {
+      sendControllerResolution(true);
+      sendRestartApp();
+    } else enterLandscapeFullscreen(true);
+  });
+  $('fullscreen-btn')?.addEventListener('click', () => {
+    if (!controllerView || !live()) return;
+    if (controllerOrientation === 'landscape') exitLandscapeFullscreen();
+    else enterLandscapeFullscreen(false);
+  });
+  $('landscape-fab')?.addEventListener('click', () => {
+    setLandscapeBars(!landscapeBars);
+  });
+  $('landscape-collapse')?.addEventListener('click', () => {
+    setLandscapeBars(false);
+  });
+  updateControllerButtons();
 
   onSeg($('res-list'), id => {
     if (!phone) return;
@@ -3576,6 +3660,12 @@
     }
   });
   tasksSheet.addEventListener('keydown', event => { if (event.key === 'Escape') closeTasks(); });
+  // Tapping any empty part of the task manager (outside a card or a button) dismisses it like the close key.
+  tasksSheet.addEventListener('click', event => {
+    const target = event.target;
+    if (target !== tasksSheet && target !== tasksList && target !== tasksStatus && target !== taskActions) return;
+    closeTasks();
+  });
   // ---- devices: root shows the current Android device; tapping enters the full Android devices sub-page.
   let devices = [], currentIp = '';
   function renderDevices() {
@@ -3663,7 +3753,13 @@
     if (e.data.type === 'network_changed') { pathChanged(true); return; }
     if (e.data.type === 'route_changed') { relink(); return; }
     if (e.data.type === 'safe_area') { setSafeArea(e.data); return; }
-    if (e.data.type === 'orientation_capability') { orientationCapable = e.data.enabled === true; scheduleFit(); return; }
+    if (e.data.type === 'orientation_capability') {
+      orientationCapable = e.data.enabled === true;
+      if (orientationCapable && live() && !controllerView && !workspace.hidden) activateControllerView();
+      else if (!orientationCapable && controllerView) leaveControllerView(true);
+      scheduleFit();
+      return;
+    }
     if (e.data.type === 'native_keyboard_ready') { nativeKeyboard = true; return; }
     if (e.data.type === 'native_input') { if (nativeKeyboard) onNativeInput(e.data); return; }
     if (e.data.type === 'phone_pin') { setServerPin(e.data.pin || ''); return; }
@@ -3772,7 +3868,8 @@
     workspace.classList.toggle('sheet-open', sheetOpen);
     if (!edgeToEdge) return;
     // The sheets are always light, so the icons over them are dark.
-    const dark = sheetOpen || (localHomeShown ? lightWallpaperBehindStatusBar() : edgeTopLight);
+    const dark = sheetOpen || (!(controllerOrientation === 'landscape' && landscapeBars) &&
+      (localHomeShown ? lightWallpaperBehindStatusBar() : edgeTopLight));
     if (dark === darkStatusIcons) return;
     darkStatusIcons = dark;
     tellHost({ type: 'status_bar', darkIcons: dark });

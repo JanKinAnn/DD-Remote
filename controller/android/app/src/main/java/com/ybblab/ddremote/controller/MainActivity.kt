@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private var autoOrientationActive = false
     private var autoLandscapeTarget = false
     private var savedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var statusBarHidden = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,8 +113,9 @@ class MainActivity : AppCompatActivity() {
             savedOrientation = savedInstanceState.getInt("dd_saved_orientation", ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
             requestedOrientation = if (autoLandscapeTarget) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            showSystemBars()
         }
+        if (savedInstanceState != null) statusBarHidden = savedInstanceState.getBoolean("dd_status_bar_hidden", false)
+        applySystemBars()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -183,7 +185,7 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::frame.isInitialized) frame.post {
-            showSystemBars()
+            applySystemBars()
             ViewCompat.requestApplyInsets(frame)
             publishSafeArea(force = true)
             publishKeyboardInset()
@@ -195,6 +197,7 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean("dd_auto_orientation_active", autoOrientationActive)
         outState.putBoolean("dd_landscape_target", autoLandscapeTarget)
         outState.putInt("dd_saved_orientation", savedOrientation)
+        outState.putBoolean("dd_status_bar_hidden", statusBarHidden)
     }
 
     override fun onDestroy() {
@@ -496,6 +499,7 @@ class MainActivity : AppCompatActivity() {
             fullScreenCallback = null
             cb?.onCustomViewHidden()
             WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+            applySystemBars()
         }
     }
 
@@ -536,11 +540,14 @@ class MainActivity : AppCompatActivity() {
     private fun publishKeyboardInset() =
         eval("window.ddKeyboardInset?.(${keyboardInset / resources.displayMetrics.density})")
 
-    // ---- automatic orientation: Android only; desktop shells ignore view_orientation and just reshape the picture.
-    // Rotation follows the foreground app, but the system status bar and this app's bottom control bar stay visible:
-    // no immersive mode, no hidden system bars.
-    private fun showSystemBars() {
-        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+    // ---- view orientation: Android only; desktop shells ignore view_orientation and just reshape the picture.
+    // During a remote session the page asks for the controller's physical screen shape; the status bar is hidden
+    // while the remote picture fills the window, and shown again when the session or full-screen view ends.
+    private fun applySystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (statusBarHidden) controller.hide(WindowInsetsCompat.Type.statusBars())
+        else controller.show(WindowInsetsCompat.Type.statusBars())
     }
 
     private fun rememberOrientationBaseline() {
@@ -557,7 +564,8 @@ class MainActivity : AppCompatActivity() {
                 if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 }
-                showSystemBars()
+                statusBarHidden = true
+                applySystemBars()
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             "portrait" -> {
@@ -566,20 +574,23 @@ class MainActivity : AppCompatActivity() {
                 if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
-                showSystemBars()
+                statusBarHidden = true
+                applySystemBars()
             }
             "restore" -> restoreAutoOrientation()
         }
     }
 
     private fun restoreAutoOrientation() {
-        if (!autoOrientationActive) return
-        autoOrientationActive = false
-        autoLandscapeTarget = false
-        val target = savedOrientation
-        if (requestedOrientation != target) requestedOrientation = target
-        showSystemBars()
-        ViewCompat.requestApplyInsets(frame)
+        statusBarHidden = false
+        if (autoOrientationActive) {
+            autoOrientationActive = false
+            autoLandscapeTarget = false
+            val target = savedOrientation
+            if (requestedOrientation != target) requestedOrientation = target
+        }
+        applySystemBars()
+        if (::frame.isInitialized) ViewCompat.requestApplyInsets(frame)
     }
 
     private fun setRemoteKeyboard(enabled: Boolean) {
@@ -603,10 +614,16 @@ class MainActivity : AppCompatActivity() {
                 setEdgeToEdge(m.optBoolean("edgeToEdge"))
             }
             "status_bar" -> updateStatusBar(m.optBoolean("darkIcons"))
+            "system_bars" -> {
+                statusBarHidden = !m.optBoolean("visible", true)
+                applySystemBars()
+                ViewCompat.requestApplyInsets(frame)
+            }
             "view_orientation" -> applyViewOrientation(m.optString("value", "restore"))
             "pair", "plain" -> {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 setRemoteKeyboard(false)
+                restoreAutoOrientation()
                 setEdgeToEdge(false)
             }
             "haptic" -> frame.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

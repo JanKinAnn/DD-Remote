@@ -736,6 +736,16 @@ public final class EngineMain {
                 result.put("ok", ok).put("display", controller.getDisplayId());
                 return new Reply(result, null);
             }
+            case "restart_app": {
+                String component = controller.restartForegroundApp();
+                if (component == null) {
+                    result.put("ok", false).put("error", controller.getLastError().isEmpty()
+                            ? "no_foreground_app" : controller.getLastError());
+                } else {
+                    result.put("ok", true).put("component", component);
+                }
+                return new Reply(result, null);
+            }
             case "stop":
                 running = false;
                 return new Reply(result, null);
