@@ -200,10 +200,10 @@ class RemoteHttpServer(
     private val quality = QualityController { System.nanoTime() / 1_000_000L }
     private data class Preset(val scalePermille: Int, val bitrate: Int)
     private val presets = mapOf(
-        "original" to Preset(1000, 10_000_000),
-        "ultra" to Preset(800, 6_000_000),
-        "high" to Preset(667, 3_500_000),
-        "smooth" to Preset(500, 1_800_000),
+        "original" to Preset(1000, 8_000_000),
+        "ultra" to Preset(667, 4_000_000),
+        "high" to Preset(600, 2_800_000),
+        "smooth" to Preset(500, 1_600_000),
     )
     @Volatile private var presetName = "ultra"
     @Volatile private var bitrateCap = Int.MAX_VALUE
@@ -450,10 +450,17 @@ class RemoteHttpServer(
     }
 
     private val keyFrameRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val lastKeyFrameRequestAt = java.util.concurrent.atomic.AtomicLong(0L)
 
     /** A slow viewer dropped video; ask the encoder for a fresh key frame, at most one request in flight. */
     private fun requestKeyFrame() {
         if (engineRecovering.get() || !keyFrameRequested.compareAndSet(false, true)) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastKeyFrameRequestAt.get() < 350L) {
+            keyFrameRequested.set(false)
+            return
+        }
+        lastKeyFrameRequestAt.set(now)
         runCatching {
             workers.execute {
                 try { bridge.call("keyframe") } catch (_: Exception) {} finally { keyFrameRequested.set(false) }

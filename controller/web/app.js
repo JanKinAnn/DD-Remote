@@ -28,7 +28,7 @@
       waitingFrame: '正在连接虚拟屏幕…', screenReady: '虚拟屏幕',
       openApp: '打开应用', openHelp: '从允许的应用中选择一个，在虚拟屏幕上打开。', apps: '应用', open: '打开应用', controls: '文字',
       back: '返回', home: '桌面', recents: '多任务', fullscreen: '全屏', exitFullscreen: '退出全屏', keyboard: '键盘', screenInput: '投屏输入',
-      restartLandscape: '重启并横屏', showControls: '显示控制栏', hideControls: '隐藏控制栏',
+      rotateLandscape: '横屏并重启应用', rotatePortrait: '恢复竖屏', showControls: '显示控制栏', hideControls: '收起为悬浮球',
       restartLandscapeFailed: '没能重启当前应用，请先打开一个应用再试。', noForegroundApp: '虚拟屏幕上没有正在运行的应用。',
       tasks: '任务管理', done: '关闭面板', tasksLoading: '正在读取虚拟屏幕的任务…', tasksEmpty: '虚拟屏幕没有打开的应用。',
       tasksFailed: '暂时无法读取任务。', taskClose: '关闭', taskCloseLabel: n => `关闭 ${n}`, taskOpenLabel: n => `切换到 ${n}`, taskOpenFailed: '没能切换到这个应用，请重试。', taskCloseFailed: '应用没能关闭，请重试。',
@@ -120,7 +120,7 @@
       waitingFrame: 'Connecting to virtual screen…', screenReady: 'Virtual screen',
       openApp: 'Open an app', openHelp: 'Choose an allowed app to open on the virtual screen.', apps: 'Apps', open: 'Open app', controls: 'Text',
       back: 'Back', home: 'Home', recents: 'Recents', fullscreen: 'Full', exitFullscreen: 'Exit full screen', keyboard: 'Keyboard', screenInput: 'Remote screen input',
-      restartLandscape: 'Restart in landscape', showControls: 'Show controls', hideControls: 'Hide controls',
+      rotateLandscape: 'Landscape & restart app', rotatePortrait: 'Back to portrait', showControls: 'Show controls', hideControls: 'Collapse to floating ball',
       restartLandscapeFailed: 'Could not restart the current app. Open an app first and try again.', noForegroundApp: 'No app is running on the virtual screen.',
       tasks: 'Task manager', done: 'Close panel', tasksLoading: 'Loading virtual screen tasks…', tasksEmpty: 'No apps are open on the virtual screen.',
       tasksFailed: 'Could not load tasks.', taskClose: 'Close', taskCloseLabel: n => `Close ${n}`, taskOpenLabel: n => `Switch to ${n}`, taskOpenFailed: 'Could not switch to this app. Try again.', taskCloseFailed: 'Could not close the app. Try again.',
@@ -418,7 +418,7 @@
   const navbar = $('navbar');
   // A light tap of the hand, as the device's own navigation keys give.
   navbar.addEventListener('pointerdown', e => { if (touchUI && e.target.closest?.('button')) tellHost({ type: 'haptic' }); });
-  let rttMs = null, rttJitterMs = null, lastFps = 0, streamKbps = 0, streamCap = 60;
+  let rttMs = null, rttJitterMs = null, lastFps = 0, streamKbps = 0, streamCap = 30;
   function reportScreenSize(bar) {
     reportedBarHeight = bar;
     tellHost({ type: 'screen', width: displayW, height: displayH, bar, edgeToEdge: true });
@@ -620,7 +620,12 @@
   function feedDecoderChunk(isKey, ptsUs, data, transport) {
     if (!decoderConfig || !acceptsVideo(transport)) return;
     let source = decoders.get(transport);
-    if (!isKey && (!source || source.waitingForKey || source.decoder.decodeQueueSize > 4)) {
+    if (source && source.decoder.decodeQueueSize > 12) {
+      // Drop a backlogged decoder instead of letting queued frames add latency; the key frame restarts it cleanly.
+      dropDecoder(transport);
+      source = null;
+    }
+    if (!isKey && (!source || source.waitingForKey)) {
       requestKeyFrame(transport);
       return;
     }
@@ -665,7 +670,7 @@
     if (engineRecovering || !preferH264 || !streamId || streamId < Math.max(h264Config?.streamId || 0, pendingStreamId)) return;
     if (provisional && h264Config?.streamId === streamId && !h264Config.provisional) return;
     if (retry) softwareDecode = true;
-    const cfg = { codec, codedWidth: width, codedHeight: height, optimizeForLatency: true };
+    const cfg = { codec, codedWidth: width, codedHeight: height, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' };
     if (softwareDecode) cfg.hardwareAcceleration = 'prefer-software';
     if (!retry) setDisplaySize(displayWidth || width, displayHeight || height);
     if (!retry && h264Config?.streamId === streamId) {
@@ -1411,7 +1416,7 @@
       const pc = new RTCPeerConnection({ iceServers });
       attempt.pc = pc;
       const ctl = attempt.ctl = pc.createDataChannel('ctl');
-      const video = attempt.video = pc.createDataChannel('video', { ordered: false, maxPacketLifeTime: 220 });
+      const video = attempt.video = pc.createDataChannel('video', { ordered: false, maxPacketLifeTime: 400 });
       const audioChannel = pc.createDataChannel('audio', { ordered: false, maxPacketLifeTime: 80 });
       audioChannel.binaryType = 'arraybuffer';
       audioChannel.onmessage = e => { if (rtc === attempt && e.data instanceof ArrayBuffer) handleAudioPacket(e.data); };
@@ -2810,7 +2815,7 @@
     const relay = !rtcVideoCommitted && (phone?.route === 'derp' || phone?.route === 'peerRelay');
     // Keep a detected weak-link cap during a temporary video fallback on the same peer.
     const limitDirect = preferH264 ? rtc?.videoLimit : undefined;
-    let maxFps = 60, maxKbps = 0;
+    let maxFps = 30, maxKbps = 0;
     if (limitTailcat) { maxFps = 10; maxKbps = 500; }
     else if (relay) { maxFps = 15; maxKbps = 1000; }
     else if (limitDirect === 'limited') { maxFps = 15; maxKbps = 800; }
@@ -2966,18 +2971,28 @@
   function resetDisplay(temporary = false) {
     if (live()) out.send(JSON.stringify({ type: 'display', reset: true, temporary }));
   }
-  // ---- controller full-screen fill: on an Android controller the remote screen matches this device's physical display.
-  // Portrait shows the bottom bar over the picture; landscape is entered only by the user, hides both system status
-  // bar and bottom bar, and summons them with the floating key. Status bar is hidden in both orientations.
+  // Portrait shows the bottom bar over the picture by default and keeps the system status bar hidden; landscape is
+  // entered only by the user, starts with bars hidden and shows them over the picture when summoned. Both
+  // orientations can collapse the bar into a draggable floating key.
   let orientationHint = 'unknown';
   let orientationCapable = false;
   let controllerView = false;
   let controllerOrientation = 'portrait';
+  let portraitBars = true;
   let landscapeBars = false;
   let controllerTransition = 0;
   let controllerResolutionAsked = '';
   let restartInFlight = false;
   let restartTimer = 0;
+  const BALL_STORAGE_KEY = 'dd-remote-ball-pos';
+  let ballPos = null;
+  let ballDrag = null, ballDragEndedAt = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(BALL_STORAGE_KEY) || 'null');
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      ballPos = { x: Math.min(1, Math.max(0, saved.x)), y: Math.min(1, Math.max(0, saved.y)) };
+    }
+  } catch (_) {}
   function tellNativeOrientation(value) {
     tellHost({ type: 'orientation', value });
   }
@@ -2998,35 +3013,53 @@
       el.setAttribute('aria-label', label);
     }
   }
+  function controlsVisible() {
+    if (!controllerView) return false;
+    return controllerOrientation === 'landscape' ? landscapeBars : portraitBars;
+  }
+  function applyBallPosition() {
+    const fab = $('landscape-fab');
+    if (!fab) return;
+    if (fab.hidden) return;
+    const size = 44;
+    const maxX = Math.max(0, innerWidth - size), maxY = Math.max(0, innerHeight - size);
+    const pos = ballPos || { x: 1, y: 0.86 };
+    const left = Math.round(Math.min(maxX, Math.max(0, pos.x * maxX)));
+    const top = Math.round(Math.min(maxY, Math.max(0, pos.y * maxY)));
+    fab.style.left = `${left}px`;
+    fab.style.top = `${top}px`;
+    fab.style.right = 'auto';
+    fab.style.bottom = 'auto';
+  }
   function updateControllerButtons() {
     const root = document.documentElement;
     const landscape = controllerView && controllerOrientation === 'landscape';
+    const bars = controlsVisible();
     root.classList.toggle('controller-view', controllerView);
     root.classList.toggle('landscape-full', landscape);
     root.classList.toggle('portrait-full', controllerView && !landscape);
     root.classList.toggle('landscape-bars', landscape && landscapeBars);
-    const restart = $('restart-landscape');
-    if (restart) {
-      restart.hidden = !controllerView;
-      restart.disabled = restartInFlight;
-      restart.setAttribute('aria-busy', String(restartInFlight));
+    root.classList.toggle('controller-bars', bars);
+    root.classList.toggle('controls-hidden', controllerView && !bars);
+    const rotate = $('rotate-toggle');
+    if (rotate) {
+      rotate.hidden = !controllerView;
+      rotate.disabled = restartInFlight && !landscape;
+      rotate.setAttribute('aria-busy', String(restartInFlight));
+      rotate.setAttribute('aria-pressed', String(landscape));
+      setTipLabel(rotate, landscape ? 'rotatePortrait' : 'rotateLandscape');
     }
-    const fullscreen = $('fullscreen-btn');
-    if (fullscreen) {
-      fullscreen.hidden = !controllerView;
-      fullscreen.setAttribute('aria-pressed', String(landscape));
-      setTipLabel(fullscreen, landscape ? 'exitFullscreen' : 'fullscreen');
-    }
-    const collapse = $('landscape-collapse');
+    const collapse = $('collapse-controls');
     if (collapse) {
-      collapse.hidden = !(landscape && landscapeBars);
+      collapse.hidden = !controllerView || !bars;
       setTipLabel(collapse, 'hideControls');
     }
     const fab = $('landscape-fab');
     if (fab) {
-      fab.hidden = !landscape || landscapeBars;
-      fab.setAttribute('aria-expanded', String(landscape && landscapeBars));
+      fab.hidden = !controllerView || bars;
+      fab.setAttribute('aria-expanded', String(bars));
       setTipLabel(fab, 'showControls');
+      applyBallPosition();
     }
   }
   function controllerPhysicalSize(landscape) {
@@ -3071,7 +3104,9 @@
     if (controllerView) return;
     controllerView = true;
     controllerOrientation = 'portrait';
+    portraitBars = true;
     landscapeBars = false;
+    ballDrag = null;
     controllerResolutionAsked = '';
     const token = ++controllerTransition;
     updateControllerButtons();
@@ -3088,7 +3123,9 @@
     const was = controllerView;
     controllerView = false;
     controllerOrientation = 'portrait';
+    portraitBars = true;
     landscapeBars = false;
+    ballDrag = null;
     controllerResolutionAsked = '';
     controllerTransition++;
     clearTimeout(restartTimer);
@@ -3135,6 +3172,7 @@
   function exitLandscapeFullscreen() {
     if (!controllerView || !live()) return;
     controllerOrientation = 'portrait';
+    portraitBars = true;
     landscapeBars = false;
     controllerResolutionAsked = '';
     const token = ++controllerTransition;
@@ -3146,12 +3184,21 @@
       if (ok) sendControllerResolution(false);
     });
   }
+  function setControlsVisible(show) {
+    if (!controllerView) return;
+    if (controllerOrientation === 'landscape') {
+      landscapeBars = !!show;
+      tellSystemBars(landscapeBars);
+    } else {
+      portraitBars = !!show;
+      tellSystemBars(false);
+    }
+    updateControllerButtons();
+    updateStatusBar();
+  }
   function setLandscapeBars(show) {
     if (!controllerView || controllerOrientation !== 'landscape') return;
-    landscapeBars = !!show;
-    updateControllerButtons();
-    tellSystemBars(landscapeBars);
-    updateStatusBar();
+    setControlsVisible(show);
   }
   // A manual resolution choice leaves the controller-fill mode and keeps the old manual layout behaviour.
   function disableAutoForManualChoice() {
@@ -3165,8 +3212,10 @@
     restartInFlight = false;
     controllerResolutionAsked = '';
     orientationHint = 'unknown';
+    portraitBars = true;
     landscapeBars = false;
     controllerOrientation = 'portrait';
+    ballDrag = null;
     const was = controllerView;
     controllerView = false;
     updateControllerButtons();
@@ -3174,23 +3223,58 @@
     tellSystemBars(true);
     if (was) clearTimeout(fitTimer);
   }
-  $('restart-landscape')?.addEventListener('click', () => {
-    if (!controllerView || !live() || restartInFlight) return;
-    if (controllerOrientation === 'landscape') {
-      sendControllerResolution(true);
-      sendRestartApp();
-    } else enterLandscapeFullscreen(true);
-  });
-  $('fullscreen-btn')?.addEventListener('click', () => {
+  $('rotate-toggle')?.addEventListener('click', () => {
     if (!controllerView || !live()) return;
     if (controllerOrientation === 'landscape') exitLandscapeFullscreen();
-    else enterLandscapeFullscreen(false);
+    else if (!restartInFlight) enterLandscapeFullscreen(true);
   });
-  $('landscape-fab')?.addEventListener('click', () => {
-    setLandscapeBars(!landscapeBars);
+  $('collapse-controls')?.addEventListener('click', () => {
+    setControlsVisible(false);
   });
-  $('landscape-collapse')?.addEventListener('click', () => {
-    setLandscapeBars(false);
+  const ball = $('landscape-fab');
+  function saveBallPosition() {
+    if (!ballPos) return;
+    try { localStorage.setItem(BALL_STORAGE_KEY, JSON.stringify(ballPos)); } catch (_) {}
+  }
+  ball?.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const rect = ball.getBoundingClientRect();
+    ballDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, left: rect.left, top: rect.top, moved: false };
+    try { ball.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  ball?.addEventListener('pointermove', e => {
+    if (!ballDrag || e.pointerId !== ballDrag.id) return;
+    const dx = e.clientX - ballDrag.startX, dy = e.clientY - ballDrag.startY;
+    if (!ballDrag.moved && Math.hypot(dx, dy) > 6) ballDrag.moved = true;
+    if (!ballDrag.moved) return;
+    const size = 44;
+    const maxX = Math.max(0, innerWidth - size), maxY = Math.max(0, innerHeight - size);
+    const left = Math.min(maxX, Math.max(0, ballDrag.left + dx));
+    const top = Math.min(maxY, Math.max(0, ballDrag.top + dy));
+    ball.style.left = `${left}px`;
+    ball.style.top = `${top}px`;
+    ball.style.right = 'auto';
+    ball.style.bottom = 'auto';
+    ballPos = { x: maxX ? left / maxX : 0, y: maxY ? top / maxY : 0 };
+  });
+  function endBallDrag(e) {
+    if (!ballDrag || (e && e.pointerId !== ballDrag.id)) return;
+    const moved = ballDrag.moved;
+    ballDrag = null;
+    try { ball.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (moved) {
+      ballDragEndedAt = performance.now();
+      saveBallPosition();
+    }
+  }
+  ball?.addEventListener('pointerup', endBallDrag);
+  ball?.addEventListener('pointercancel', endBallDrag);
+  ball?.addEventListener('click', () => {
+    if (performance.now() - ballDragEndedAt < 350) return;
+    setControlsVisible(true);
+  });
+  window.addEventListener('resize', () => {
+    applyBallPosition();
   });
   updateControllerButtons();
 

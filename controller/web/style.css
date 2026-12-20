@@ -595,23 +595,29 @@ button{cursor:pointer}
 :root.mobile-edge.controller-view .stage{position:absolute;inset:0;margin:0;display:flex;align-items:stretch;justify-content:stretch}
 :root.mobile-edge.controller-view .screen{width:100%;height:100%;border-radius:0;background:#000;box-shadow:none}
 :root.mobile-edge.controller-view #video-canvas{object-fit:fill}
-:root.mobile-edge.controller-view .navbar{position:absolute;left:0;right:0;bottom:0;z-index:4;grid-row:auto;background:#000}
-:root.controller-view .local-home{padding-bottom:calc(var(--bar-height) + 10px)}
-:root.controller-view .link-cancel{bottom:calc(var(--bar-height) + 12px)}
-:root.controller-view .message{bottom:calc(var(--bar-height) + 10px)}
-/* Landscape full screen: the picture owns the entire display, bars stay hidden until summoned by the floating key. */
-:root.mobile-edge.landscape-full .navbar{visibility:hidden;pointer-events:none;opacity:0;background:rgba(0,0,0,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-:root.mobile-edge.landscape-full.landscape-bars .navbar{visibility:visible;pointer-events:auto;opacity:1}
+:root.mobile-edge.controller-view .navbar{position:absolute;left:0;right:0;bottom:0;z-index:4;grid-row:auto;background:#000;
+  visibility:hidden;pointer-events:none;opacity:0;transition:opacity .16s}
+:root.mobile-edge.controller-view.controller-bars .navbar{visibility:visible;pointer-events:auto;opacity:1}
+:root.mobile-edge.controller-view.landscape-full .navbar{background:rgba(0,0,0,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+:root.controller-view.controller-bars .local-home{padding-bottom:calc(var(--bar-height) + 10px)}
+:root.controller-view.controller-bars .link-cancel{bottom:calc(var(--bar-height) + 12px)}
+:root.controller-view.controller-bars .message{bottom:calc(var(--bar-height) + 10px)}
+:root.controller-view.controls-hidden .local-home{padding-bottom:12px}
+:root.controller-view.controls-hidden .link-cancel{bottom:18px}
 :root.mobile-edge.landscape-full.landscape-bars .workspace::after{content:"";position:absolute;left:0;right:0;top:0;
   height:max(12px,calc(var(--safe-top) + 10px));z-index:3;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent)}
-:root.landscape-full:not(.landscape-bars) .message{bottom:16px}
-#fullscreen-btn .when-landscape{display:none}
-:root.landscape-full #fullscreen-btn .when-portrait{display:none}
-:root.landscape-full #fullscreen-btn .when-landscape{display:block}
-.landscape-fab{position:absolute;right:max(14px,var(--safe-right));bottom:max(14px,var(--safe-bottom));z-index:5;width:40px;height:40px;padding:0;
-  display:grid;place-items:center;border-radius:999px;border:.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.42);color:#fff;
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:.72;
-  transition:opacity .12s,background .12s,bottom .12s}
-.landscape-fab:hover,.landscape-fab:active{opacity:1;background:rgba(0,0,0,.68)}
-.landscape-fab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#landscape-collapse[aria-expanded="true"]{background:var(--thumb);box-shadow:var(--thumb-shadow)}
+:root.mobile-edge.controller-view.controls-hidden .message{bottom:16px}
+#rotate-toggle .when-landscape{display:none}
+:root.landscape-full #rotate-toggle .when-portrait{display:none}
+:root.landscape-full #rotate-toggle .when-landscape{display:block}
+/* The control bar blends in when shown over the picture; its collapse button stays readable on the dark glass. */
+#collapse-controls{color:rgba(255,255,255,.92);background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);box-shadow:none}
+#collapse-controls:hover,#collapse-controls:active{color:#fff;background:rgba(255,255,255,.22);box-shadow:none}
+.landscape-fab{position:absolute;right:max(14px,var(--safe-right));bottom:max(14px,var(--safe-bottom));z-index:5;width:44px;height:44px;padding:0;
+  display:grid;place-items:center;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.56);color:#fff;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 14px rgba(0,0,0,.3);opacity:.9;
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+  transition:opacity .12s,background .12s,transform .12s}
+.landscape-fab:hover,.landscape-fab:active{opacity:1;background:rgba(0,0,0,.72)}
+.landscape-fab:active{cursor:grabbing;transform:scale(1.04)}
+.landscape-fab svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}

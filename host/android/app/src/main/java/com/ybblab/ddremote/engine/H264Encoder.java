@@ -202,7 +202,7 @@ final class H264Encoder implements AutoCloseable {
         bare.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         bare.setInteger(MediaFormat.KEY_BIT_RATE, bitRate);
         bare.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
-        bare.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+        bare.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5);
         encoder.configure(bare, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
     }
 
@@ -231,11 +231,12 @@ final class H264Encoder implements AutoCloseable {
             format.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
             // Real-time priority, and a repeated frame while the picture is still.
             format.setInteger(MediaFormat.KEY_PRIORITY, 0);
-            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+            // Requested sync frames keep recovery fast; a longer periodic interval avoids a large keyframe spike every second.
+            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5);
         } else {
-            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5);
         }
-        format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 500_000L);
+        format.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 1_000_000L);
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
     }
 

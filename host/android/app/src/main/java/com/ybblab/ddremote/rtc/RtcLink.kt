@@ -299,7 +299,7 @@ internal class RtcLink(
         private const val TAG = "RemoteRtc"
         private const val MAX_PENDING_ICE = 256
         private const val MAX_CONTROL_BYTES = 512 * 1024
-        const val MAX_BUFFERED_BYTES = 512 * 1024L
+        const val MAX_BUFFERED_BYTES = 128 * 1024L
         const val MAX_AUDIO_BUFFERED_BYTES = 32 * 1024L
     }
 }

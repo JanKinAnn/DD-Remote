@@ -541,7 +541,7 @@ public final class EngineMain {
                 int w = own ? request.getInt("width") : nativeScreen[0], h = own ? request.getInt("height") : nativeScreen[1];
                 checkDisplaySize(w, h);
                 boolean started = controller.start(w, h, own ? densityFor(request, w, h) : nativeScreen[2]);
-                controller.setStreamQuality(60, 0, request.optInt("scale", 800));
+                controller.setStreamQuality(30, 0, request.optInt("scale", 667));
                 id = controller.getDisplayId();
                 result.put("ok", started && id > 0)
                         .put("display", id)
@@ -681,7 +681,7 @@ public final class EngineMain {
                 return new Reply(result, null);
             }
             case "quality": {
-                controller.setStreamQuality(request.optInt("fps", 60), request.optInt("bitrate", 0), request.optInt("scale", 1000));
+                controller.setStreamQuality(request.optInt("fps", 30), request.optInt("bitrate", 0), request.optInt("scale", 667));
                 return new Reply(result, null);
             }
             case "swipe": {

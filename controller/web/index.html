@@ -105,14 +105,11 @@
         </div>
         <div id="nav-right" class="nav-side right">
           <div class="nav-tools" role="group">
-            <button id="restart-landscape" class="tool small" type="button" data-tip="restartLandscape" hidden>
-              <svg viewBox="0 0 24 24"><rect x="7.5" y="3.5" width="9" height="17" rx="1.8"/><path d="M3.5 8.5A8.7 8.7 0 0 1 17 4.8M20.5 15.5A8.7 8.7 0 0 1 7 19.2"/><path d="M17 8.2V4.8h-3.4M7 15.8v3.4h3.4"/></svg>
+            <button id="rotate-toggle" class="tool small" type="button" data-tip="rotateLandscape" aria-pressed="false" hidden>
+              <svg class="when-portrait" viewBox="0 0 24 24"><rect x="7.5" y="3.5" width="9" height="17" rx="1.8"/><path d="M3.5 8.5A8.7 8.7 0 0 1 17 4.8M20.5 15.5A8.7 8.7 0 0 1 7 19.2"/><path d="M17 8.2V4.8h-3.4M7 15.8v3.4h3.4"/></svg>
+              <svg class="when-landscape" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="9" rx="1.8"/><path d="M8.5 3.5a8.7 8.7 0 0 1 11.2 4.4M15.5 20.5a8.7 8.7 0 0 1-11.2-4.4"/><path d="M16.2 4.9l3.5 3V4.4M7.8 19.1l-3.5-3v3.5"/></svg>
             </button>
-            <button id="fullscreen-btn" class="tool small" type="button" data-tip="fullscreen" aria-pressed="false" hidden>
-              <svg class="when-portrait" viewBox="0 0 24 24"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M8.5 20H4v-4.5M15.5 20H20v-4.5"/></svg>
-              <svg class="when-landscape" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>
-            </button>
-            <button id="landscape-collapse" class="tool small" type="button" data-tip="hideControls" aria-controls="navbar" aria-expanded="true" hidden>
+            <button id="collapse-controls" class="tool small" type="button" data-tip="hideControls" aria-controls="navbar" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5l6-6"/></svg>
             </button>
             <button id="settings-btn" class="tool small" type="button" data-tip="settings" aria-expanded="false">
@@ -122,8 +119,7 @@
         </div>
       </footer>
       <button id="landscape-fab" class="landscape-fab" type="button" data-tip="showControls" aria-controls="navbar" aria-expanded="false" hidden>
-        <svg class="when-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5 12 8.5l6 6"/></svg>
-        <svg class="when-bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5l6-6"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5 12 8.5l6 6"/></svg>
       </button>
 
 

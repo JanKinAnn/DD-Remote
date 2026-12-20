@@ -8,6 +8,13 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.8]
+
+- **Collapsible, draggable floating ball:** the control bar in both portrait and landscape can collapse into a floating ball that can be dragged and remembers its position. Portrait shows the overlaying bottom bar by default with the system status bar hidden; in landscape the floating ball summons the bottom bar and system status bar over the picture. The collapse button no longer uses a bright background that made its icon hard to see.
+- **Merged landscape and full-screen button:** the former "Restart in landscape" and "Full screen / Exit full screen" buttons are now one rotate button. In portrait it rotates to landscape, switches to the controller's landscape resolution, and restarts the current app; in landscape it restores portrait and the controller's portrait resolution.
+- **Video stream quality and latency improvements:** the default frame-rate ceiling is now 30 fps, the Ultra preset uses 2/3 resolution at about 4 Mbps to reduce encode/decode load and spend more bits per frame, and the keyframe interval is 5 seconds with immediate on-demand keyframes to avoid periodic stalls. The WebRTC video send buffer limit drops from 512 KB to 128 KB and the data-channel retransmit lifetime is 400 ms. The controller prefers hardware decoding and resets a backlogged decoder while requesting a fresh keyframe. Quality recovery waits longer before stepping back up to avoid oscillation.
+- Protocol-compatible; update both host and controller together.
+
 ## [0.3.7]
 
 - **Controller landscape is now manual and fills the screen:** opening an app no longer rotates automatically. Portrait sessions hide the system status bar and match the remote resolution to the controller's portrait physical display, with the bottom bar overlaying the picture at a lower height.

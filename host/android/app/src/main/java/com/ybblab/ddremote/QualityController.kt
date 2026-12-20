@@ -7,8 +7,9 @@ package com.ybblab.ddremote
  * Picks how many frames per second and how many bits per second the stream may use.
  *
  * It steps down one level as soon as a viewer cannot keep up (the send queue overflowed) and steps back up one
- * level after a quiet stretch, so a bad link settles at a lower, steady rate instead of stuttering at a high one.
- * The viewer can also cap the rate. Android virtual displays are composed at 60 Hz, which is the ceiling.
+ * level after a long quiet stretch, so a bad link settles at a lower, steady rate instead of stuttering at a high one.
+ * The ceiling is 30 fps: the virtual display refreshes at 60 Hz and half-rate capture keeps encoder and send queues
+ * short, while the viewer can still cap the rate lower.
  */
 internal class QualityController(private val now: () -> Long) {
     data class Level(val fps: Int, val bitrateScale: Double)
@@ -57,8 +58,8 @@ internal class QualityController(private val now: () -> Long) {
     private fun floorLevel() = LEVELS.indexOfFirst { it.fps <= cap }.coerceAtLeast(0)
 
     companion object {
-        val LEVELS = listOf(Level(60, 1.0), Level(30, 0.7), Level(15, 0.5), Level(10, 0.35), Level(5, 0.25))
-        const val STEP_DOWN_GAP_MS = 1_500L
-        const val STEP_UP_QUIET_MS = 8_000L
+        val LEVELS = listOf(Level(30, 1.0), Level(20, 0.72), Level(15, 0.55), Level(10, 0.4), Level(5, 0.28))
+        const val STEP_DOWN_GAP_MS = 2_000L
+        const val STEP_UP_QUIET_MS = 20_000L
     }
 }

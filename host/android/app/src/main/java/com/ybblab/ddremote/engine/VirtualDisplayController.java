@@ -204,7 +204,7 @@ final class VirtualDisplayController {
                     int encW = aligned[0];
                     int encH = aligned[1];
                     int initBitRate = streamBitRate > 0 ? streamBitRate : bitRateFor(encW, encH);
-                    H264Encoder enc = new H264Encoder(encW, encH, initBitRate, 60, new H264Encoder.PacketListener() {
+                    H264Encoder enc = new H264Encoder(encW, encH, initBitRate, Math.max(1, streamFps), new H264Encoder.PacketListener() {
                         private String announcedCodec;
 
                         @Override
@@ -698,7 +698,7 @@ final class VirtualDisplayController {
     }
 
 
-    private volatile int streamFps = 60;
+    private volatile int streamFps = 30;
     private volatile int streamBitRate = 0;
     private volatile int encodedWidth = 0;
     private volatile int encodedHeight = 0;
