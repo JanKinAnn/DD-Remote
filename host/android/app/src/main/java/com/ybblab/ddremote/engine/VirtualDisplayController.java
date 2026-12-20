@@ -225,9 +225,8 @@ final class VirtualDisplayController {
                                 onH264DeliveryTooLarge();
                                 return;
                             }
-                            if (allowedContent()) {
-                                l.onH264Packet(streamId, ptsUs, flags, annexB);
-                            }
+                            // SurfaceTee already checked allowedContent() before encoding this frame.
+                            l.onH264Packet(streamId, ptsUs, flags, annexB);
                         }
 
                         @Override
@@ -605,11 +604,22 @@ final class VirtualDisplayController {
         FrameLeaseStore<CapturedFrame> store = new FrameLeaseStore<>(
                 imageReader::close,
                 err -> Log.w(TAG, "frame close failed", err));
+        SurfaceTee tee = null;
+        Surface surface = imageReader.getSurface();
+        try {
+            tee = new SurfaceTee(w, h, imageReader.getSurface(), this::allowedContent);
+            surface = tee.getInputSurface();
+        } catch (Throwable teeError) {
+            Log.w(TAG, "SurfaceTee unavailable, using direct ImageReader", teeError);
+        }
+        final SurfaceTee pipelineTee = tee;
         imageReader.setOnImageAvailableListener(source -> {
             Image image = null;
             try {
                 image = source.acquireLatestImage();
-                if (image == null || !allowedContent()) return;
+                if (image == null) return;
+                // SurfaceTee filters content before drawing; only the direct-ImageReader fallback checks here.
+                if (pipelineTee == null && !allowedContent()) return;
                 long atMs = System.currentTimeMillis();
                 store.publish(new CapturedFrame(image, image.getWidth(), image.getHeight(), atMs));
                 image = null;
@@ -625,14 +635,6 @@ final class VirtualDisplayController {
                 }
             }
         }, new Handler(thread.getLooper()));
-        SurfaceTee tee = null;
-        Surface surface = imageReader.getSurface();
-        try {
-            tee = new SurfaceTee(w, h, imageReader.getSurface(), this::allowedContent);
-            surface = tee.getInputSurface();
-        } catch (Throwable teeError) {
-            Log.w(TAG, "SurfaceTee unavailable, using direct ImageReader", teeError);
-        }
         pipe.thread = thread;
         pipe.reader = imageReader;
         pipe.store = store;
@@ -780,7 +782,8 @@ final class VirtualDisplayController {
                     }
                     if (jpeg != null && jpeg.length <= 512 * 1024 && streamEnabled && source == frames) {
                         FrameListener listener = frameListener;
-                        if (listener != null && allowedContent()) listener.onFrame(frameAt, jpeg);
+                        // Frames published through the ImageReader path were already filtered by allowedContent().
+                        if (listener != null) listener.onFrame(frameAt, jpeg);
                     }
                 }
             } catch (Throwable error) {

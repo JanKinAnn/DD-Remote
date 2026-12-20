@@ -8,6 +8,13 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.5]
+
+- **No system screen lock or biometric checks:** the host only verifies its own access password, and leftover screen-lock/biometric auth strings were removed. Devices without a screen lock password can turn on remote control, pair and connect normally.
+- **Fixed Wi-Fi latency jumping from single digits to 100–200 ms after screen-off (especially on Xiaomi tablets/HyperOS):** while a controller is connected and the host screen is off, a black, zero-brightness foreground activity above the keyguard keeps the system interactive and the app in the foreground, so Android 14/15 no longer invalidates the low-latency Wi-Fi lock after screen-off. Touching the black screen dismisses it; disconnecting all controllers also dismisses it automatically. It never asks for or uses a screen lock password or fingerprint, and never forces the screen to lock. At engine startup the app also requests Doze/standby active-bucket exemptions and, on Xiaomi HyperOS, low-latency network, network-priority and memory-freeze allowlist entries where supported.
+- **Performance and smoothness fixes:** cached reflection objects for system task queries and removed duplicate per-frame allowed-content checks, cutting binder calls on render and encode threads; moved control messages to a dedicated priority lane instead of queueing them behind video; cached empty allowlist results and reduced per-frame set comparisons; coalesced controller touch moves to one per animation frame and enlarged the host input queue with logging when an input must be dropped.
+- Protocol-compatible; update both host and controller together.
+
 ## [0.3.4]
 
 - **Automatic landscape reworked:** automatic mode now sizes the remote display to the controller's available area so the picture fills it. Android controllers only rotate the UI and picture and no longer enter immersive full screen or hide the system status bar and bottom control bar; desktop controllers also fill the available area.

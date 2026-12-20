@@ -12,7 +12,8 @@ import java.util.ArrayDeque
  * - H.264 delta frames depend on their predecessors. When the link cannot keep up, dropping a single delta
  *   corrupts everything until the next key frame, so the queue drops all queued video, ignores deltas until a
  *   key frame arrives, and asks the caller to request one.
- * - Control messages stay ordered. A peer that cannot drain them is disconnected.
+ * - Control messages have their own lane and always leave first, ahead of audio and video. A peer that cannot
+ *   drain them is disconnected.
  */
 internal class OutboundQueue(
     private val maxQueuedVideo: Int = MAX_QUEUED_VIDEO,
@@ -27,13 +28,15 @@ internal class OutboundQueue(
 
     private val lock = Object()
     private val items = ArrayDeque<Item>()
+    private val controlItems = ArrayDeque<Item>()
     private val audioItems = ArrayDeque<Item>()
+    private var queuedVideoCount = 0
     private var awaitingKey = false
     private var closed = false
     private var controlBytes = 0
     private var controlMessages = 0
 
-    val size: Int get() = synchronized(lock) { items.size + audioItems.size }
+    val size: Int get() = synchronized(lock) { items.size + audioItems.size + controlItems.size }
     val isAwaitingKeyFrame: Boolean get() = synchronized(lock) { awaitingKey }
 
     fun offerH264(packet: ByteArray, key: Boolean): Offer = synchronized(lock) {
@@ -42,16 +45,18 @@ internal class OutboundQueue(
             removeVideo()
             awaitingKey = false
             items.addLast(Item(OP_BINARY, packet, Kind.H264_KEY))
+            queuedVideoCount = 1
             lock.notifyAll()
             return Offer.QUEUED
         }
         if (awaitingKey) return Offer.DROPPED
-        if (queuedVideo() >= maxQueuedVideo) {
+        if (queuedVideoCount >= maxQueuedVideo) {
             removeVideo()
             awaitingKey = true
             return Offer.RESYNC
         }
         items.addLast(Item(OP_BINARY, packet, Kind.H264_DELTA))
+        queuedVideoCount++
         lock.notifyAll()
         Offer.QUEUED
     }
@@ -84,38 +89,43 @@ internal class OutboundQueue(
         }
         controlBytes += payload.size
         controlMessages++
-        items.addLast(Item(opcode, payload, Kind.CONTROL))
+        controlItems.addLast(Item(opcode, payload, Kind.CONTROL))
         lock.notifyAll()
         Offer.QUEUED
     }
 
-    /** Blocks until something is queued; null once closed. Audio jumps ahead of video but never ahead of control. */
+    /** Blocks until something is queued; null once closed. Control leaves first, then audio, then video. */
     fun take(): Item? = synchronized(lock) {
-        while (items.isEmpty() && audioItems.isEmpty() && !closed) lock.wait()
+        while (controlItems.isEmpty() && items.isEmpty() && audioItems.isEmpty() && !closed) lock.wait()
         if (closed) return null
-        if (items.firstOrNull()?.kind == Kind.CONTROL) {
-            val item = items.removeFirst()
+        if (controlItems.isNotEmpty()) {
+            val item = controlItems.removeFirst()
             controlBytes -= item.payload.size
             controlMessages--
             return item
         }
-        if (audioItems.isNotEmpty()) return audioItems.pollFirst()
-        items.pollFirst()
+        if (audioItems.isNotEmpty()) return audioItems.removeFirst()
+        val item = items.removeFirst()
+        if (item.kind == Kind.H264_KEY || item.kind == Kind.H264_DELTA) queuedVideoCount--
+        item
     }
 
     fun close() = synchronized(lock) {
         closed = true
         items.clear()
+        controlItems.clear()
         audioItems.clear()
+        queuedVideoCount = 0
         controlBytes = 0
         controlMessages = 0
         lock.notifyAll()
     }
 
-    private fun queuedVideo() = items.count { it.kind == Kind.H264_KEY || it.kind == Kind.H264_DELTA }
+    private fun queuedVideo() = queuedVideoCount
 
     private fun removeVideo() {
         items.removeAll { it.kind == Kind.H264_KEY || it.kind == Kind.H264_DELTA }
+        queuedVideoCount = 0
     }
 
     companion object {

@@ -297,12 +297,7 @@
     <string name="ui_password_on_toast">Access password set</string>
     <string name="ui_password_changed_toast">Password changed</string>
     <string name="ui_password_save_failed">The password could not be saved. Try again.</string>
-    <string name="ui_password_verifying_hint">Waiting for system verification. If no prompt appeared, use your screen lock instead.</string>
-    <string name="ui_password_use_screen_lock">Use screen lock</string>
-    <string name="ui_password_screen_lock">Set a screen lock first</string>
-    <string name="ui_password_screen_lock_desc">Set a screen lock on this Android device so DD-Remote can verify your identity.</string>
     <string name="ui_open_settings">Open Android settings</string>
-    <string name="ui_owner_check">Confirm it is you</string>
     <string name="ui_password_on_home">Access password required</string>
     <string name="ui_password_required_home">Set an access password to enable remote control and pair controllers.</string>
     <string name="ui_log_unlock_failed">Wrong access password</string>
@@ -360,11 +355,6 @@
     <string name="ui_running_for">On %1$s</string>
     <string name="ui_turn_on_now">Turn on now</string>
     <string name="ui_add_remote_off">Turn on remote control to continue pairing.</string>
-    <string name="ui_owner_check_pair">Confirm it’s you to add a device</string>
-    <string name="ui_pair_verify_title">Owner verification required</string>
-    <string name="ui_pair_verify_desc">Use this Android device’s screen lock or biometrics before showing your pairing invitation.</string>
-    <string name="ui_pair_verify_action">Verify identity</string>
-    <string name="ui_pair_screen_lock_desc">Set a screen lock so DD-Remote can verify your identity before showing a pairing invitation.</string>
     <string name="ui_key_verify_code">Verification code</string>
     <string name="ui_key_verify_hint">Confirm this code matches the one shown on your DD-Remote client before pairing.</string>
     <string name="ui_network_exposure_label">Local remote access port</string>

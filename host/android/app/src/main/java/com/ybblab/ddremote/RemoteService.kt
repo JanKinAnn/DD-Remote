@@ -54,9 +54,14 @@ class RemoteService : Service() {
     private var nextEngineLaunchAt = 0L
     private val app get() = application as RemoteApp
 
+    @Volatile private var sessionAwakeHoldStartedAt = 0L
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (destroyed || intentionalStop) return
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                mainHandler.post { maybeEngageSessionAwake("screen-off") }
+            }
             val op = when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> "screen_locked"
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> "screen_unlocked"
@@ -165,6 +170,11 @@ class RemoteService : Service() {
     private fun keepSessionRunning() {
         if (destroyed || intentionalStop) return
         armStandby()
+        if (activeControllers.isNotEmpty() &&
+            getSystemService(PowerManager::class.java)?.isInteractive == false
+        ) {
+            mainHandler.post { maybeEngageSessionAwake("heartbeat") }
+        }
         if (!NotificationGate.ready(this)) {
             mainHandler.post { if (!destroyed && !intentionalStop) stopSession(reason = STOP_REASON_NOTIFICATIONS) }
             return
@@ -328,6 +338,7 @@ class RemoteService : Service() {
             app.tailnet.onBridgeClosed()
             recovery?.cancel(false)
             engineScope.cancel()
+            releaseSessionAwake()
             releaseStandby()
             prefs.edit().putBoolean("active", false).apply()
         } finally {
@@ -366,7 +377,51 @@ class RemoteService : Service() {
     private fun controllersChanged(names: List<String>) {
         if (destroyed || intentionalStop) return
         activeControllers = names
+        if (names.isEmpty()) releaseSessionAwake() else maybeEngageSessionAwake("controller-connected")
         updateNotification()
+    }
+
+    /**
+     * While a controller is connected and the physical display is off, keep a zero-brightness
+     * foreground activity alive. This keeps the system interactive and the app in the foreground
+     * so Android 14+ does not suspend Wi-Fi / discard the high-performance Wi-Fi lock. It never
+     * interacts with the device lock credential; the activity can be dismissed by touching it.
+     */
+    private fun maybeEngageSessionAwake(reason: String) {
+        if (destroyed || intentionalStop || activeControllers.isEmpty()) return
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        if (pm.isInteractive) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (sessionAwakeWanted && now - sessionAwakeHoldStartedAt < 5_000L) return
+        sessionAwakeWanted = true
+        sessionAwakeHoldStartedAt = now
+        android.util.Log.i("DDRemote", "session awake engage ($reason)")
+        runCatching {
+            executor.execute {
+                if (destroyed || intentionalStop || activeControllers.isEmpty()) return@execute
+                val launched = if (app.bridge.ready()) {
+                    runCatching { app.bridge.call("session_awake").json.optBoolean("ok") }.getOrDefault(false)
+                } else false
+                if (!launched) {
+                    mainHandler.post {
+                        if (destroyed || intentionalStop) return@post
+                        runCatching {
+                            startActivity(
+                                Intent(this, SessionAwakeActivity::class.java).addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                ),
+                            )
+                        }.onFailure { android.util.Log.w("DDRemote", "session awake launch failed", it) }
+                    }
+                }
+            }
+        }.onFailure { android.util.Log.w("DDRemote", "session awake schedule failed", it) }
+    }
+
+    private fun releaseSessionAwake() {
+        sessionAwakeWanted = false
+        sessionAwakeHoldStartedAt = 0L
+        SessionAwakeActivity.finishActive()
     }
 
     private fun nudgeTunnels() {
@@ -478,6 +533,7 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
+        releaseSessionAwake()
         app.easytier.stop()
         app.accountless.stop()
         releaseStandby()
@@ -524,6 +580,10 @@ class RemoteService : Service() {
     enum class State { IDLE, STARTING, RUNNING, FAILED }
 
     companion object {
+        @Volatile private var sessionAwakeWanted = false
+
+        fun isSessionAwakeWanted(): Boolean = sessionAwakeWanted
+
         const val ACTION_START = "com.tyco.ddremote.START"
         const val ACTION_STOP = "com.tyco.ddremote.STOP"
         const val ACTION_USER_STOP = "com.tyco.ddremote.USER_STOP"

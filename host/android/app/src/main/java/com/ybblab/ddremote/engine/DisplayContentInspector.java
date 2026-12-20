@@ -12,6 +12,7 @@ import android.os.UserHandle;
 import android.util.Log;
 import android.view.Display;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -224,6 +225,51 @@ final class DisplayContentInspector {
         return allowedForeground(displayId, packages, home, systemDialogPackage) != null;
     }
 
+    private static final class RootFields {
+        final Field displayId;
+        final Field visible;
+        final Field baseActivity;
+        final Field topActivity;
+        final Field childTaskIds;
+        final Field childTaskNames;
+        final Field numActivities;
+        final Field taskIds;
+
+        RootFields(Class<?> type) throws NoSuchFieldException {
+            displayId = type.getField("displayId");
+            visible = type.getField("visible");
+            baseActivity = type.getField("baseActivity");
+            topActivity = type.getField("topActivity");
+            childTaskIds = type.getField("childTaskIds");
+            childTaskNames = optionalField(type, "childTaskNames");
+            numActivities = optionalField(type, "numActivities");
+            taskIds = optionalField(type, "taskIds");
+        }
+
+        private static Field optionalField(Class<?> type, String name) {
+            try {
+                return type.getField(name);
+            } catch (NoSuchFieldException | RuntimeException ignored) {
+                return null;
+            }
+        }
+    }
+
+    private static volatile RootFields cachedRootFields;
+    private static volatile Class<?> cachedRootClass;
+    private static volatile Method cachedRootTasksMethod;
+    private static volatile Object cachedTaskManager;
+
+    private static RootFields rootFields(Class<?> type) throws NoSuchFieldException {
+        Class<?> cachedClass = cachedRootClass;
+        RootFields fields = cachedRootFields;
+        if (fields != null && cachedClass == type) return fields;
+        fields = new RootFields(type);
+        cachedRootFields = fields;
+        cachedRootClass = type;
+        return fields;
+    }
+
     static ComponentName allowedForeground(int displayId, Set<String> packages, ComponentName home, String systemDialogPackage) {
         if (displayId <= Display.DEFAULT_DISPLAY) return null;
         try {
@@ -232,9 +278,9 @@ final class DisplayContentInspector {
             boolean hasAllowedNonDialogTask = false;
             for (Object root : roots) {
                 if (root == null) continue;
-                Class<?> type = root.getClass();
-                if (type.getField("displayId").getInt(root) != displayId) return null;
-                ComponentName base = (ComponentName) type.getField("baseActivity").get(root);
+                RootFields fields = rootFields(root.getClass());
+                if (fields.displayId.getInt(root) != displayId) return null;
+                ComponentName base = (ComponentName) fields.baseActivity.get(root);
                 if (isAllowedActivity(base, packages, home) && !home.equals(base)) {
                     hasAllowedNonDialogTask = true;
                     break;
@@ -243,14 +289,14 @@ final class DisplayContentInspector {
             ComponentName foreground = null;
             for (Object root : roots) {
                 if (root == null) continue;
-                Class<?> type = root.getClass();
-                if (type.getField("displayId").getInt(root) != displayId) return null;
-                if (!type.getField("visible").getBoolean(root)) continue;
-                ComponentName base = (ComponentName) type.getField("baseActivity").get(root);
-                ComponentName top = (ComponentName) type.getField("topActivity").get(root);
-                int count = activities(root);
-                int[] children = (int[]) type.getField("childTaskIds").get(root);
-                String[] childNames = childTaskNames(type, root);
+                RootFields fields = rootFields(root.getClass());
+                if (fields.displayId.getInt(root) != displayId) return null;
+                if (!fields.visible.getBoolean(root)) continue;
+                ComponentName base = (ComponentName) fields.baseActivity.get(root);
+                ComponentName top = (ComponentName) fields.topActivity.get(root);
+                int count = activities(root, fields);
+                int[] children = (int[]) fields.childTaskIds.get(root);
+                String[] childNames = childTaskNames(fields, root);
                 RootTaskDecision decision = evaluateVisibleRootTask(
                         packageName(base), className(base),
                         packageName(top), className(top),
@@ -267,9 +313,9 @@ final class DisplayContentInspector {
         }
     }
 
-    private static String[] childTaskNames(Class<?> type, Object root) {
+    private static String[] childTaskNames(RootFields fields, Object root) {
         try {
-            Object value = type.getField("childTaskNames").get(root);
+            Object value = fields.childTaskNames == null ? null : fields.childTaskNames.get(root);
             return value instanceof String[] ? (String[]) value : null;
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return null;
@@ -434,14 +480,27 @@ final class DisplayContentInspector {
     }
 
     private static List<?> rootTasks(int displayId) throws ReflectiveOperationException {
-        Class<?> managerClass = Class.forName("android.app.IActivityTaskManager");
-        Method query;
-        try {
-            query = managerClass.getMethod("getAllRootTaskInfosOnDisplay", int.class);
-        } catch (NoSuchMethodException stackInventory) {
-            query = managerClass.getMethod("getAllStackInfosOnDisplay", int.class);
+        Method query = cachedRootTasksMethod;
+        if (query == null) {
+            Class<?> managerClass = Class.forName("android.app.IActivityTaskManager");
+            try {
+                query = managerClass.getMethod("getAllRootTaskInfosOnDisplay", int.class);
+            } catch (NoSuchMethodException stackInventory) {
+                query = managerClass.getMethod("getAllStackInfosOnDisplay", int.class);
+            }
+            cachedRootTasksMethod = query;
         }
-        return (List<?>) query.invoke(taskManager(), displayId);
+        Object manager = cachedTaskManager;
+        if (manager == null) {
+            manager = taskManager();
+            cachedTaskManager = manager;
+        }
+        try {
+            return (List<?>) query.invoke(manager, displayId);
+        } catch (java.lang.reflect.InvocationTargetException error) {
+            cachedTaskManager = null;
+            throw error;
+        }
     }
 
     private static Object taskManager() throws ReflectiveOperationException {
@@ -482,11 +541,15 @@ final class DisplayContentInspector {
     }
 
     private static int activities(Object task) throws ReflectiveOperationException {
-        try {
-            return task.getClass().getField("numActivities").getInt(task);
-        } catch (NoSuchFieldException stackInfo) {
-            int[] taskIds = (int[]) task.getClass().getField("taskIds").get(task);
+        return activities(task, rootFields(task.getClass()));
+    }
+
+    private static int activities(Object task, RootFields fields) throws IllegalAccessException {
+        if (fields.numActivities != null) return fields.numActivities.getInt(task);
+        if (fields.taskIds != null) {
+            int[] taskIds = (int[]) fields.taskIds.get(task);
             return taskIds == null ? 0 : taskIds.length;
         }
+        return 0;
     }
 }

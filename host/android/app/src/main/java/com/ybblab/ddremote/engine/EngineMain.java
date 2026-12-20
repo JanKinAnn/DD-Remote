@@ -116,6 +116,7 @@ public final class EngineMain {
                 if (target != null) target.pushAudio(streamId, ptsUs, flags, data);
             }
         });
+        PowerTuner.tuneAsync(PACKAGE);
         EngineBinder binder = new EngineBinder(controller, audio, appUid, handler);
         binderRef[0] = binder;
         SensitiveUseWatcher sensitiveUse = new SensitiveUseWatcher(handler, controller::getDisplayId, appUid,
@@ -369,6 +370,7 @@ public final class EngineMain {
         private final Object inputGate = new Object();
         /** The frame already captured is read without the main lock: it must not wait for the encoder to start. */
         private final Object frameGate = new Object();
+        private final Object sessionAwakeGate = new Object();
 
         @Override
         public Bundle execute(String raw) {
@@ -381,6 +383,11 @@ public final class EngineMain {
             }
             if ("frame".equals(op) && raw.contains("\"captured\":true")) {
                 synchronized (frameGate) {
+                    return executeLocked(raw);
+                }
+            }
+            if ("session_awake".equals(op)) {
+                synchronized (sessionAwakeGate) {
                     return executeLocked(raw);
                 }
             }
@@ -440,6 +447,45 @@ public final class EngineMain {
             if (cleanup != null) cleanup.run();
             // Exit 0 on intentional stop so the supervisor stops cleanly; exit non-zero on APK change so it restarts.
             System.exit(exitCode);
+        }
+    }
+
+    private static final String SESSION_AWAKE_COMPONENT =
+            PACKAGE + "/com.ybblab.ddremote.SessionAwakeActivity";
+
+    /** Starts a zero-brightness black showWhenLocked activity through shell's am command. */
+    private static boolean launchSessionAwake() {
+        java.lang.Process process = null;
+        try {
+            process = new ProcessBuilder(
+                    "/system/bin/am", "start",
+                    "--allow-background-activity-starts",
+                    "--display", "0",
+                    "-n", SESSION_AWAKE_COMPONENT)
+                    .redirectErrorStream(true).start();
+            boolean finished = process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                return false;
+            }
+            int code = process.exitValue();
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(process.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder output = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) output.append(line).append('\n');
+            String text = output.toString().trim();
+            boolean failed = text.contains("Error:") || text.contains("Exception")
+                    || text.contains("Permission Denial") || text.contains("does not exist");
+            boolean ok = code == 0 && !failed && (text.contains("Starting:")
+                    || text.contains("Activity not started") || text.contains("delivered to currently running"));
+            if (!ok) android.util.Log.w("DDRemoteEngine", "session_awake failed: " + text);
+            return ok;
+        } catch (Throwable t) {
+            android.util.Log.w("DDRemoteEngine", "session_awake error", t);
+            return false;
+        } finally {
+            if (process != null) process.destroy();
         }
     }
 
@@ -579,6 +625,9 @@ public final class EngineMain {
                 result.put("codec", controller.getH264CodecString());
                 return new Reply(result, null);
             }
+            case "session_awake":
+                result.put("ok", launchSessionAwake());
+                return new Reply(result, null);
             case "screen_locked": {
                 boolean ok = controller.onScreenLocked();
                 result.put("ok", ok);

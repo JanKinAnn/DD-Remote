@@ -55,7 +55,7 @@ class AppPolicyStore(context: Context, preferencesName: String = "remote_app_pol
 
     /** The packages controllers can open now. */
     fun allowedPackages(): Set<String> = if (allowAll) {
-        launcherApps ?: queryLauncherApps().also { if (it.isNotEmpty()) launcherApps = it }
+        launcherApps ?: (queryLauncherApps() ?: emptySet()).also { launcherApps = it }
     } else allowed
 
     /** The packages the owner ticked one by one, kept while every app is allowed. */
@@ -85,13 +85,13 @@ class AppPolicyStore(context: Context, preferencesName: String = "remote_app_pol
     fun isPackageAllowed(packageName: String): Boolean =
         allowedPackages().contains(packageName)
 
-    private fun queryLauncherApps(): Set<String> = runCatching {
+    private fun queryLauncherApps(): Set<String>? = runCatching {
         appContext.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo.packageName }
             .filter { it != appContext.packageName }
             .toSet()
-    }.getOrDefault(emptySet())
+    }.getOrNull()
 
     companion object {
         private const val KEY_PACKAGES = "allowed_packages"

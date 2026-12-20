@@ -2257,6 +2257,25 @@
     return !!channel && (channel.readyState === 'open' || channel.readyState === WebSocket.OPEN);
   }
 
+  let moveFrame = 0;
+  let pendingMoveTime = 0;
+  function cancelScheduledMove() {
+    if (moveFrame) {
+      cancelAnimationFrame(moveFrame);
+      moveFrame = 0;
+    }
+    pendingMoveTime = 0;
+  }
+  function flushMove() {
+    moveFrame = 0;
+    if (!fingers.size) return;
+    sendTouch(2, 0, pendingMoveTime || performance.now());
+  }
+  function scheduleMove(time) {
+    pendingMoveTime = time;
+    if (!moveFrame) moveFrame = requestAnimationFrame(flushMove);
+  }
+
   function sendTouch(action, idx, time) {
     if (action === 0 || !isChannelOpen(gestureChannel)) gestureChannel = inputChannel();
     if (!gestureChannel) return;
@@ -2270,6 +2289,7 @@
   }
 
   function cancelActivePointers() {
+    cancelScheduledMove();
     clearTimeout(pinchTimer);
     pinch = null;
     edgeCandidate = null;
@@ -2344,7 +2364,7 @@
     const p = point(latest);
     finger.x = p.x;
     finger.y = p.y;
-    sendTouch(2, 0, latest.timeStamp || e.timeStamp);
+    scheduleMove(latest.timeStamp || e.timeStamp);
   });
 
   function endPointer(e, cancel) {
@@ -2375,6 +2395,7 @@
     const p = point(e);
     finger.x = p.x;
     finger.y = p.y;
+    cancelScheduledMove();
     if (cancel) {
       sendTouch(3, 0, e.timeStamp);
       fingers.clear();
@@ -2408,6 +2429,7 @@
   }
 
   function pinchStep(e, p) {
+    cancelScheduledMove();
     const now = performance.now();
     if (!pinch || !fingers.has(-1) || !fingers.has(-2)) {
       pinch = { cx: p.x, cy: p.y, spread: Math.round(displayW * 0.12), t0: now };

@@ -325,6 +325,7 @@ final class SurfaceTee implements AutoCloseable {
             surfaceTexture.getTransformMatrix(texMatrix);
             if (jpegEglSurface != EGL14.EGL_NO_SURFACE) {
                 jpegSnapshotPending = false;
+                textureAllowed = allowedContent.getAsBoolean();
                 renderToSurface(jpegEglSurface, System.nanoTime());
             }
         } catch (Throwable ignored) {
@@ -336,6 +337,7 @@ final class SurfaceTee implements AutoCloseable {
         try {
             EGL14.eglMakeCurrent(eglDisplay, pbufferSurface, pbufferSurface, eglContext);
             surfaceTexture.getTransformMatrix(texMatrix);
+            textureAllowed = allowedContent.getAsBoolean();
             lastH264Ns = System.nanoTime();
             renderToSurface(h264EglSurface, lastH264Ns);
         } catch (Throwable ignored) {
@@ -363,11 +365,7 @@ final class SurfaceTee implements AutoCloseable {
     }
 
     private void renderToSurface(EGLSurface target, long ptsNs) {
-        if (!allowedContent.getAsBoolean()) {
-            textureAllowed = false;
-            return;
-        }
-        textureAllowed = true;
+        if (!textureAllowed) return;
         if (!EGL14.eglMakeCurrent(eglDisplay, target, target, eglContext)) {
             Log.w(TAG, "eglMakeCurrent failed: 0x" + Integer.toHexString(EGL14.eglGetError()));
             return;

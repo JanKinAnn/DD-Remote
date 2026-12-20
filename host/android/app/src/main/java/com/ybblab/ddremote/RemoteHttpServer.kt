@@ -81,7 +81,10 @@ class RemoteHttpServer(
 
     private class CachedAsset(val raw: ByteArray, val gzip: ByteArray, val etag: String)
 
-    private fun policyIsCurrent() = appliedPackages == appPolicy.allowedPackages()
+    private fun policyIsCurrent(): Boolean {
+        val current = appPolicy.allowedPackages()
+        return appliedPackages === current || appliedPackages == current
+    }
 
     /** Called under displayLock so concurrent requests cannot install an older allowlist afterward. */
     private fun syncAppPolicy(): Boolean {
@@ -2294,7 +2297,7 @@ class RemoteHttpServer(
         val appsUsed: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
         private val fallbackVideo = AtomicReference<WsConnection?>()
         private val inputExecutor = ThreadPoolExecutor(
-            1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(64),
+            1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(256),
             { task -> Thread(task, "remote-ws-input").apply { isDaemon = true } },
         )
         private val pendingMove = AtomicReference<JSONObject?>(null)
@@ -2447,7 +2450,10 @@ class RemoteHttpServer(
                         runInput(this, type, msg)
                     }
                 }
-            }.onFailure { if (isMove) pendingMove.set(null) }
+            }.onFailure {
+                if (isMove) pendingMove.set(null)
+                else android.util.Log.w("DDRemote", "input ${type} dropped: queue full", it)
+            }
         }
 
         fun clearRtc(expected: RtcAttempt) {

@@ -295,12 +295,7 @@
     <string name="ui_password_on_toast">访问密码已设置</string>
     <string name="ui_password_changed_toast">密码已更改</string>
     <string name="ui_password_save_failed">无法保存密码，请重试。</string>
-    <string name="ui_password_verifying_hint">正在等待系统验证身份。如果没有弹出验证框，可改用屏幕锁验证。</string>
-    <string name="ui_password_use_screen_lock">改用屏幕锁验证</string>
-    <string name="ui_password_screen_lock">请先设置系统锁屏</string>
-    <string name="ui_password_screen_lock_desc">请先在这台 Android 设备上设置锁屏，以便 DD远程 验证你的身份。</string>
     <string name="ui_open_settings">打开 Android 设置</string>
-    <string name="ui_owner_check">验证是你本人</string>
     <string name="ui_password_on_home">需要访问密码</string>
     <string name="ui_password_required_home">设好访问密码后，才能开启远程控制和配对控制端。</string>
     <string name="ui_log_unlock_failed">访问密码输错</string>
@@ -357,11 +352,6 @@
     <string name="ui_running_for">已运行 %1$s</string>
     <string name="ui_turn_on_now">立即开启</string>
     <string name="ui_add_remote_off">开启远程控制后即可配对。</string>
-    <string name="ui_owner_check_pair">确认机主身份以添加设备</string>
-    <string name="ui_pair_verify_title">需要验证机主身份</string>
-    <string name="ui_pair_verify_desc">使用这台 Android 设备的锁屏密码或生物识别，验证后可显示配对邀请。</string>
-    <string name="ui_pair_verify_action">验证身份</string>
-    <string name="ui_pair_screen_lock_desc">请先设置锁屏，让 DD远程 在显示配对邀请前验证你的身份。</string>
     <string name="ui_key_verify_code">安全校验码</string>
     <string name="ui_key_verify_hint">配对前请确认控制端界面显示的校验码与此一致，防止连接被劫持。</string>
     <string name="ui_network_exposure_label">局域网远程端口</string>
