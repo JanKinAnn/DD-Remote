@@ -10,6 +10,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_macos:
+        description: '同时构建 macOS 安装包（需要可用的 macos-26 Runner）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +26,7 @@ concurrency:
 jobs:
   packages:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -37,7 +42,7 @@ jobs:
           packages: platform-tools
       - name: Install the NDK the build pins
         run: |
-          sdkmanager --install "ndk;28.2.13676358" "cmake;3.22.1"
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
@@ -53,9 +58,9 @@ jobs:
         with:
           workspaces: build/cache/easytier/EasyTier-2.6.4 -> target
       - name: Install desktop packaging tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: brew install osslsigncode makensis protobuf
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis protobuf-compiler osslsigncode
       - name: Build bundled EasyTier for Android
         run: |
           # Pinned upstream 2.6.4 binaries are committed under jniLibs; the script verifies their SHA-256
@@ -76,7 +81,9 @@ jobs:
           DDREMOTE_KEY_PASSWORD: ${{ secrets.DDREMOTE_KEY_PASSWORD }}
         run: |
           test -n "$DDREMOTE_KEYSTORE_PASSWORD" && test -n "$DDREMOTE_KEY_ALIAS" && test -n "$DDREMOTE_KEY_PASSWORD"
-          scripts/dist.sh all
+          scripts/dist.sh android
+          scripts/dist.sh android-controller
+          scripts/dist.sh windows
       - name: Verify Android packages
         run: |
           set -eu
@@ -102,12 +109,34 @@ jobs:
           path: |
             dist/${{ env.VERSION }}/DD-Remote-Host-*-android.apk
             dist/${{ env.VERSION }}/DD-Remote-Controller-*-android.apk
-            dist/${{ env.VERSION }}/DD-Remote-Controller-*.dmg
             dist/${{ env.VERSION }}/DD-Remote-Controller-*.exe
           if-no-files-found: error
       - name: Delete signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/ddremote-release.jks"
+
+  # macOS packaging stays opt-in so pushes/regular releases are not blocked when macOS arm64 runners are scarce.
+  # Trigger manually with build_macos=true to build the DMG and republish the release with all five packages.
+  macos:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.build_macos
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: controller/core/go.mod
+      - name: Build macOS package
+        run: |
+          scripts/dist.sh macos
+          version=$(tr -d '[:space:]' < VERSION)
+          test -s "dist/$version/DD-Remote-Controller-$version-macos-universal.dmg"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: DD-Remote-macos
+          path: dist/*/DD-Remote-Controller-*-macos-universal.dmg
+          if-no-files-found: error
 
   linux:
     if: github.ref == 'refs/heads/main'
@@ -136,8 +165,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref == 'refs/heads/main'
-    needs: [packages, linux]
+    if: always() && github.ref == 'refs/heads/main' && needs.packages.result == 'success' && needs.linux.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped')
+    needs: [packages, macos, linux]
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -150,6 +179,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          BUILD_MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.build_macos == true }}
         run: |
           set -euo pipefail
           mkdir -p release-assets dist
@@ -159,28 +189,37 @@ jobs:
           version=$(tr -d '[:space:]' < VERSION)
           expected="DD-Remote-Host-$version-android.apk
           DD-Remote-Controller-$version-android.apk
-          DD-Remote-Controller-$version-macos-universal.dmg
           DD-Remote-Controller-$version-windows-x64.exe
           DD-Remote-Controller-$version-linux-x86_64.tar.gz"
+          asset_count=4
+          if [ "$BUILD_MACOS" = "true" ]; then
+            expected="$expected
+          DD-Remote-Controller-$version-macos-universal.dmg"
+            asset_count=5
+          fi
           actual=$(find dist -maxdepth 1 -type f -name 'DD-Remote-*' -printf '%f\n' | sort)
           test "$actual" = "$(printf '%s\n' "$expected" | sort)" || { echo "Unexpected product set:"; echo "$actual"; exit 1; }
           for f in dist/DD-Remote-*; do test -s "$f"; done
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd dist && sha256sum DD-Remote-* | sort -k2 > SHA256SUMS)
           python3 scripts/release-manifest.py . dist
-          test "$(jq '.assets | length' dist/release.json)" = "5" || { echo "Unexpected release manifest asset count"; exit 1; }
+          test "$(jq '.assets | length' dist/release.json)" = "$asset_count" || { echo "Unexpected release manifest asset count"; exit 1; }
           (cd dist && sha256sum -c SHA256SUMS)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          BUILD_MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.build_macos == true }}
         run: |
           set -euo pipefail
           VERSION="$VERSION" SHA="$GITHUB_SHA" python3 - <<'PY'
           import os, pathlib
           version = os.environ["VERSION"]
           sha = os.environ["SHA"][:7]
-          body = f"""Fork 自动构建，基于上游 DD-Remote {version}（提交 `{sha}`）。
+          build_macos = os.environ.get("BUILD_MACOS") == "true"
+          macos_note = "" if build_macos else "\n> 本版本暂未包含 macOS 安装包，待 macOS Runner 空闲后可手动触发 Fork build 并勾选 build_macos 补发。\n"
+          macos_asset = f"- `DD-Remote-Controller-{version}-macos-universal.dmg`：macOS 控制端\n" if build_macos else ""
+          body = f"""Fork 自动构建，基于上游 DD-Remote {version}（提交 `{sha}`）。{macos_note}
 
           ## 本 fork 改动
           - 移除 6 位配对码：被控端配对页显示实际 `IP:端口` 与 5 分钟二维码，控制端扫码或手动输入 IP 和端口，核对完整 TLS 证书指纹后使用访问密码完成首次配对；配对后连接无需再输入密码。可在设置开启“可信环境内免访问密码配对”。
@@ -202,8 +241,7 @@ jobs:
           ## 产物说明
           - `DD-Remote-Host-{version}-android.apk`：被控端 Android（com.tyco.ddremote）
           - `DD-Remote-Controller-{version}-android.apk`：控制端 Android（com.tyco.ddremote.controller）
-          - `DD-Remote-Controller-{version}-macos-universal.dmg`：macOS 控制端
-          - `DD-Remote-Controller-{version}-windows-x64.exe`：Windows 控制端安装程序
+          {macos_asset}- `DD-Remote-Controller-{version}-windows-x64.exe`：Windows 控制端安装程序
           - `DD-Remote-Controller-{version}-linux-x86_64.tar.gz`：Linux 控制端
           - `SHA256SUMS`、`release.json`：校验和与更新清单
           """
