@@ -174,6 +174,12 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        if (isInMultiWindowMode && edgeToEdge) setEdgeToEdge(false)
+        publishMultiWindow(isInMultiWindowMode)
+    }
+
     override fun onResume() {
         super.onResume()
         if (::network.isInitialized) runWorker { network.publish() }
@@ -329,6 +335,7 @@ class MainActivity : AppCompatActivity() {
                 publishKeyboardInset()
                 publishSafeArea(force = true)
                 eval("window.ddOrientationCapability?.(true)")
+                publishMultiWindow(isInMultiWindowMode)
             } else {
                 restoreAutoOrientation()
             }
@@ -515,9 +522,16 @@ class MainActivity : AppCompatActivity() {
         eval("window.ddSafeArea?.({top:${top / d},left:${left / d},bottom:${bottom / d},right:${right / d},edgeToEdge:$edgeToEdge})")
     }
 
+    private fun publishMultiWindow(active: Boolean) {
+        if (::web.isInitialized && isShell(Uri.parse(web.url.orEmpty()))) {
+            eval("window.ddMultiWindow?.($active)")
+        }
+    }
+
     private fun setEdgeToEdge(on: Boolean) {
-        if (edgeToEdge == on) return
-        edgeToEdge = on
+        val effective = on && !isInMultiWindowMode
+        if (edgeToEdge == effective) return
+        edgeToEdge = effective
         statusBarRevision++
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !on

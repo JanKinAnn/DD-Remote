@@ -46,8 +46,9 @@ static bool has_shell_ids(void) {
 int main(int argc, char **argv) {
     if (argc != 2) return 1;
     if (geteuid() == 0) {
-        // Best-effort SELinux transition to u:r:shell:s0 on exec so the engine inherits shell MAC confinement.
-        int attr_fd = open("/proc/self/attr/exec", O_WRONLY | O_CLOEXEC);
+        // Best-effort immediate SELinux transition to u:r:shell:s0 before dropping privileges and setting
+        // NO_NEW_PRIVS; using /proc/self/attr/exec with NO_NEW_PRIVS causes EACCES on kernels without nnp_transition.
+        int attr_fd = open("/proc/self/attr/current", O_WRONLY | O_CLOEXEC);
         if (attr_fd >= 0) {
             (void) write(attr_fd, SHELL_SECONTEXT, sizeof(SHELL_SECONTEXT));
             close(attr_fd);

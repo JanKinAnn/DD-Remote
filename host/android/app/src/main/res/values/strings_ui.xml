@@ -99,6 +99,7 @@
     <string name="ui_disconnect">Disconnect</string>
     <string name="ui_devices_title">Devices that can control this Android device</string>
     <string name="ui_devices_count">%1$d</string>
+    <string name="ui_devices_unavailable">Could not read paired devices. Existing pairing data has not been changed. Reopen this page to try again.</string>
     <string name="ui_devices_note">A removed device needs a new pairing code to connect again.</string>
     <string name="ui_add_device">Add a device</string>
     <string name="ui_last_seen">Last connected %1$s</string>
@@ -318,6 +319,8 @@
     <string name="ui_live_one">%1$s is using it</string>
     <string name="ui_live_many">%1$d devices are using it</string>
     <string name="ui_devices_all">All %1$d</string>
+    <string name="ui_state_wireless_off">Wireless debugging is off</string>
+    <string name="ui_state_wireless_off_desc">Android turned off Wireless debugging in the background. Turn it back on in Developer options and remote will resume automatically.</string>
     <string name="ui_state_needs_access">Authorization needs attention</string>
     <string name="ui_state_needs_access_desc">Paired devices can still find this device. The picture starts by itself once authorization is ready.</string>
     <string name="ui_state_failed_desc">It tries again by itself in a moment, or you can try now.</string>

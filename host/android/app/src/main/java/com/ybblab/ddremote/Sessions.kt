@@ -31,7 +31,7 @@ class Sessions(private val app: RemoteApp) {
     )
 
     /** Why a start did not go ahead. NOTIFICATIONS: remote needs its notifications (see [NotificationGate]). */
-    enum class StartProblem { NEEDS_ACCESS, ENGINE, NOTIFICATIONS }
+    enum class StartProblem { WIRELESS_OFF, NEEDS_ACCESS, ENGINE, NOTIFICATIONS }
 
     private val prefs = app.getSharedPreferences(RemoteService.PREFS, Context.MODE_PRIVATE)
     private val _enabled = MutableStateFlow(prefs.getBoolean(KEY_USER_ENABLED, false))
@@ -186,7 +186,11 @@ class Sessions(private val app: RemoteApp) {
     private suspend fun tryStart(): StartProblem? {
         try {
             val problem = withContext(Dispatchers.IO) {
-                if (!launchEngine()) return@withContext StartProblem.NEEDS_ACCESS
+                if (!launchEngine()) {
+                    val wirelessOff = app.access.method.value == AccessMethod.WIRELESS &&
+                        app.pairingManager.isWirelessDebuggingEnabled() == false
+                    return@withContext if (wirelessOff) StartProblem.WIRELESS_OFF else StartProblem.NEEDS_ACCESS
+                }
                 repeat(40) {
                     if (app.bridge.ready()) return@withContext null
                     Thread.sleep(150)
@@ -235,7 +239,7 @@ class Sessions(private val app: RemoteApp) {
             AccessMethod.WIRELESS -> {
                 if (!app.pairingManager.isShellReady && app.pairingManager.isPreviouslyPaired) {
                     app.pairingManager.reconnect(false)
-                    val deadline = System.currentTimeMillis() + 6_000L
+                    val deadline = System.currentTimeMillis() + 10_000L
                     while (!app.pairingManager.isShellReady && System.currentTimeMillis() < deadline) {
                         kotlinx.coroutines.delay(150L)
                     }

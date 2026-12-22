@@ -157,6 +157,13 @@ internal fun PairingCodePad(controller: AccessController, onDone: (() -> Unit)? 
         }
         Text(stringResource(R.string.pairing_code_auto), style = MaterialTheme.typography.labelMedium,
             color = Ink.tertiary, modifier = Modifier.align(Alignment.CenterHorizontally))
+        if (!paired && !working && !editable) {
+            Spacer(Modifier.height(4.dp))
+            PrimaryActionButton(
+                text = stringResource(R.string.ui_retry),
+                onClick = { controller.startPairing(com.ybblab.ddremote.adb.AirModePairingManager.PairingInput.APP) },
+            )
+        }
     }
 }
 

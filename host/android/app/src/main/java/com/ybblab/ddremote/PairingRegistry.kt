@@ -119,7 +119,8 @@ class PairingRegistry(
     ): PairResult? {
         val current = windowState() ?: return null
         if (current.generation != generation || !policyValid()) return null
-        val result = addDeviceLocked(info, via, accountlessKey)
+        val devices = readDevices() ?: return null
+        val result = addDeviceLocked(info, via, accountlessKey, devices)
         windowOpen = false
         windowExpiresAt = 0L
         windowGeneration++
@@ -130,9 +131,9 @@ class PairingRegistry(
     /** Called by the Tailcat pairing listener after the owner approves its authenticated peer. */
     @Synchronized
     internal fun addDevice(info: DeviceInfo, via: Via, accountlessKey: String): PairResult =
-        addDeviceLocked(info, via, accountlessKey)
+        addDeviceLocked(info, via, accountlessKey, checkNotNull(readDevices()) { "Pairing storage unavailable" })
 
-    private fun addDeviceLocked(info: DeviceInfo, via: Via, accountlessKey: String): PairResult {
+    private fun addDeviceLocked(info: DeviceInfo, via: Via, accountlessKey: String, devices: List<TrustedDevice>): PairResult {
         val token = randomValue(32)
         val timestamp = wallClock()
         val device = TrustedDevice(
@@ -148,7 +149,7 @@ class PairingRegistry(
             via = via,
             accountlessKey = accountlessKey,
         )
-        writeDevices(readDevices() + device)
+        writeDevices(devices + device)
         return PairResult(device.id, device.name, token, device)
     }
 
@@ -156,7 +157,7 @@ class PairingRegistry(
     fun authenticate(token: String): TrustedDevice? {
         if (token.length !in 32..128) return null
         val candidate = hash(token).toByteArray(Charsets.US_ASCII)
-        return readDevices().firstOrNull {
+        return readDevices()?.firstOrNull {
             MessageDigest.isEqual(it.tokenHash.toByteArray(Charsets.US_ASCII), candidate)
         }
     }
@@ -168,7 +169,7 @@ class PairingRegistry(
     fun touch(deviceId: String) {
         val current = wallClock()
         var changed = false
-        val updated = readDevices().map { device ->
+        val updated = (readDevices() ?: return).map { device ->
             if (device.id == deviceId && current - device.lastSeenAtMs >= 15_000L) {
                 changed = true
                 device.copy(lastSeenAtMs = current)
@@ -180,14 +181,17 @@ class PairingRegistry(
     }
 
     @Synchronized
-    fun listDevices(): List<TrustedDevice> = readDevices().sortedByDescending { it.lastSeenAtMs }
+    fun listDevices(): List<TrustedDevice> = readDevices().orEmpty().sortedByDescending { it.lastSeenAtMs }
 
     @Synchronized
-    fun device(deviceId: String): TrustedDevice? = readDevices().firstOrNull { it.id == deviceId }
+    fun storageAvailable(): Boolean = readDevices() != null
+
+    @Synchronized
+    fun device(deviceId: String): TrustedDevice? = readDevices()?.firstOrNull { it.id == deviceId }
 
     @Synchronized
     fun rename(deviceId: String, rawName: String): Boolean {
-        val devices = readDevices()
+        val devices = readDevices() ?: return false
         if (devices.none { it.id == deviceId }) return false
         writeDevices(devices.map { if (it.id == deviceId) it.copy(name = sanitizeName(rawName)) else it })
         return true
@@ -195,7 +199,7 @@ class PairingRegistry(
 
     @Synchronized
     fun revokeDevice(deviceId: String): TrustedDevice? {
-        val devices = readDevices()
+        val devices = readDevices() ?: return null
         val removed = devices.firstOrNull { it.id == deviceId } ?: return null
         writeDevices(devices - removed)
         return removed
@@ -207,18 +211,18 @@ class PairingRegistry(
         windowExpiresAt = 0L
         windowGeneration++
         windowEnded = WindowEnd.CLOSED
-        val devices = readDevices()
+        val devices = readDevices().orEmpty()
         writeDevices(emptyList())
         return devices
     }
 
     private var cachedDevices: List<TrustedDevice>? = null
 
-    private fun readDevices(): List<TrustedDevice> {
+    private fun readDevices(): List<TrustedDevice>? {
         cachedDevices?.let { return it }
-        val raw = loadRaw().trim()
-        if (raw.isEmpty()) return emptyList<TrustedDevice>().also { cachedDevices = it }
         return runCatching {
+            val raw = loadRaw().trim()
+            if (raw.isEmpty()) return@runCatching emptyList<TrustedDevice>()
             val array = JSONArray(raw)
             buildList(array.length()) {
                 for (i in 0 until array.length()) {
@@ -244,7 +248,7 @@ class PairingRegistry(
                     }
                 }
             }
-        }.getOrDefault(emptyList()).also { cachedDevices = it }
+        }.getOrNull()?.also { cachedDevices = it }
     }
 
     /**

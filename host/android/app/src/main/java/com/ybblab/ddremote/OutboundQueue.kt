@@ -130,7 +130,7 @@ internal class OutboundQueue(
 
     companion object {
         const val OP_BINARY = 0x2
-        const val MAX_QUEUED_VIDEO = 3
+        const val MAX_QUEUED_VIDEO = 8
         const val MAX_QUEUED_AUDIO = 6
     }
 }

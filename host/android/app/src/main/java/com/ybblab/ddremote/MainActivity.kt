@@ -67,7 +67,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         window.isNavigationBarContrastEnforced = false
         // An install set up before the guided setup existed has nothing left to set up.
-        if (!app.setupDone && controller.isPaired && app.trust.listDevices().isNotEmpty()) app.setupDone = true
+        if (!app.setupDone && controller.isPaired && runCatching { app.trust.listDevices().isNotEmpty() }.getOrDefault(false)) {
+            app.setupDone = true
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) { app.sessions.poll(); delay(POLL_MS) }

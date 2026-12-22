@@ -172,6 +172,7 @@ fun HomeScreen(app: RemoteApp, onOpenSettings: () -> Unit, onAddDevice: () -> Un
                 else -> StatusCard(
                     pending = when {
                         problem == Sessions.StartProblem.NOTIFICATIONS -> Pending.NOTIFICATIONS
+                        problem == Sessions.StartProblem.WIRELESS_OFF -> Pending.WIRELESS_OFF
                         problem == Sessions.StartProblem.NEEDS_ACCESS || (!starting && !access.ready && !engineRunning) -> Pending.NEEDS_ACCESS
                         problem != null -> Pending.FAILED
                         else -> Pending.STARTING
@@ -428,7 +429,7 @@ private fun DisconnectPill(fill: Color, fg: Color, onClick: () -> Unit) {
     }
 }
 
-private enum class Pending { STARTING, NEEDS_ACCESS, FAILED, NOTIFICATIONS }
+private enum class Pending { STARTING, WIRELESS_OFF, NEEDS_ACCESS, FAILED, NOTIFICATIONS }
 
 /**
  * Remote is enabled but not live yet: starting up, waiting for runtime access, or needs retry.
@@ -444,6 +445,7 @@ private fun StatusCard(
     onFixNotifications: () -> Unit,
     onCopyName: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(Modifier.padding(top = 10.dp), contentPadding = PaddingValues(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
@@ -464,6 +466,7 @@ private fun StatusCard(
             }
             val (title, desc) = when (pending) {
                 Pending.STARTING -> R.string.ui_state_starting to null
+                Pending.WIRELESS_OFF -> R.string.ui_state_wireless_off to R.string.ui_state_wireless_off_desc
                 Pending.NEEDS_ACCESS -> R.string.ui_state_needs_access to R.string.ui_state_needs_access_desc
                 Pending.FAILED -> R.string.ui_state_failed to R.string.ui_state_failed_desc
                 Pending.NOTIFICATIONS -> R.string.ui_state_notifications to R.string.ui_state_notifications_desc
@@ -473,6 +476,7 @@ private fun StatusCard(
                 modifier = Modifier.padding(top = 4.dp))
             val action = when (pending) {
                 Pending.STARTING -> null
+                Pending.WIRELESS_OFF -> R.string.action_open_wireless_debugging to { openDeveloperOptions(context) }
                 Pending.NEEDS_ACCESS -> R.string.ui_fix to onOpenAccess
                 Pending.FAILED -> R.string.ui_retry to onRetry
                 Pending.NOTIFICATIONS -> R.string.ui_state_notifications_fix to onFixNotifications

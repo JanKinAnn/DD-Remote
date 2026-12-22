@@ -309,6 +309,7 @@ final class SurfaceTee implements AutoCloseable {
             EGL14.eglMakeCurrent(eglDisplay, pbufferSurface, pbufferSurface, eglContext);
             surfaceTexture.updateTexImage();
             textureAllowed = allowedContent.getAsBoolean();
+            if (!textureAllowed) return;
             surfaceTexture.getTransformMatrix(texMatrix);
             long ptsNs = surfaceTexture.getTimestamp();
             if (ptsNs <= 0L) ptsNs = System.nanoTime();
@@ -321,6 +322,11 @@ final class SurfaceTee implements AutoCloseable {
     private void redrawJpegOnly() {
         if (closed || sourceFrames == 0) return;
         try {
+            if (!allowedContent.getAsBoolean()) {
+                textureAllowed = false;
+                return;
+            }
+            textureAllowed = true;
             EGL14.eglMakeCurrent(eglDisplay, pbufferSurface, pbufferSurface, eglContext);
             surfaceTexture.getTransformMatrix(texMatrix);
             if (jpegEglSurface != EGL14.EGL_NO_SURFACE) {
@@ -335,6 +341,11 @@ final class SurfaceTee implements AutoCloseable {
     private void redrawH264Only() {
         if (closed || sourceFrames == 0 || !h264Active || h264EglSurface == EGL14.EGL_NO_SURFACE) return;
         try {
+            if (!allowedContent.getAsBoolean()) {
+                textureAllowed = false;
+                return;
+            }
+            textureAllowed = true;
             EGL14.eglMakeCurrent(eglDisplay, pbufferSurface, pbufferSurface, eglContext);
             surfaceTexture.getTransformMatrix(texMatrix);
             textureAllowed = allowedContent.getAsBoolean();

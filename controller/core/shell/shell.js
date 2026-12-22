@@ -1328,6 +1328,11 @@
     keyboardInset = bottom;
     if (helloed) postToFrame({ type: 'keyboard_inset', bottom });
   };
+  let multiWindow = false;
+  window.ddMultiWindow = active => {
+    multiWindow = active === true;
+    if (helloed) postToFrame({ type: 'multi_window', active: multiWindow });
+  };
 
   function showRemote(on) {
     if (on) { showAddDevice(false); togglePrefs(false); closePinAlert(); }
@@ -1525,6 +1530,7 @@
         if (nativeKeyboard) postToFrame({ type: 'native_keyboard_ready' });
         postToFrame({ type: 'orientation_capability', enabled: orientationCapable });
         if (keyboardInset !== null) postToFrame({ type: 'keyboard_inset', bottom: keyboardInset });
+        if (multiWindow) postToFrame({ type: 'multi_window', active: true });
         {
           const target = e.source;
           const targetOrigin = currentOrigin;

@@ -85,16 +85,22 @@ class AeadBox(private val key: SecretKey, label: String) : Sealer {
  * phone) the old data key cannot be unwrapped: a new one replaces it and what the old one sealed reads as damaged.
  */
 class KeystoreVault(private val dir: File, private val name: String) : Sealer {
-    private val box: AeadBox by lazy { AeadBox(dataKey(), name) }
+    @Volatile private var cachedBox: AeadBox? = null
 
-    override fun seal(plain: ByteArray): ByteArray = box.seal(plain)
-    override fun open(sealed: ByteArray): ByteArray = box.open(sealed)
+    private fun box(): AeadBox = cachedBox ?: synchronized(this) {
+        cachedBox ?: AeadBox(dataKey(), name).also { cachedBox = it }
+    }
+
+    override fun seal(plain: ByteArray): ByteArray = box().seal(plain)
+    override fun open(sealed: ByteArray): ByteArray = box().open(sealed)
 
     private fun dataKey(): SecretKey = synchronized(LOCK) {
         val file = File(dir, "$name.key")
         val wrapper = AeadBox(masterKey(), "wrap/$name")
         if (file.isFile) {
-            runCatching { return SecretKeySpec(wrapper.open(file.readBytes()), "AES") }
+            // Never overwrite an existing wrapped key on transient Keystore/HAL errors:
+            // replacing it would permanently orphan every record sealed with the original key.
+            return SecretKeySpec(wrapper.open(file.readBytes()), "AES")
         }
         val raw = ByteArray(32).also(SecureRandom()::nextBytes)
         dir.mkdirs()
@@ -116,14 +122,8 @@ class KeystoreVault(private val dir: File, private val name: String) : Sealer {
         private fun masterKey(): SecretKey {
             val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
             (store.getKey(MASTER_ALIAS, null) as? SecretKey)?.let { return it }
-            return try {
-                generate(strongBox = true)
-            } catch (_: StrongBoxUnavailableException) {
-                generate(strongBox = false)
-            } catch (_: ProviderException) {
-                // Some StrongBox chips do not take AES-256; the TEE always does.
-                generate(strongBox = false)
-            }
+            // Prefer TEE over StrongBox: OEM StrongBox KeyMint HALs can fail transiently on decrypt or AES-256.
+            return generate(strongBox = false)
         }
 
         private fun generate(strongBox: Boolean): SecretKey =

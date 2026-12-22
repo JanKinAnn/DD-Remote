@@ -83,7 +83,9 @@ sealed class MainForm : Form
         try
         {
             Directory.CreateDirectory(dataDir);
-            var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+            // WebView2 only ever loads the local core on 127.0.0.1; bypass system proxies/PAC so they cannot time out loopback.
+            var envOptions = new CoreWebView2EnvironmentOptions("--no-proxy-server");
+            var env = await CoreWebView2Environment.CreateAsync(null, dataDir, envOptions);
             if (quitting) return;
             dataDir = env.UserDataFolder;
             await web.EnsureCoreWebView2Async(env);

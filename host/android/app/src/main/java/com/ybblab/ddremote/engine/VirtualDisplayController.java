@@ -92,6 +92,7 @@ final class VirtualDisplayController {
 
     private Context context;
     private Object virtualDevice;
+    private volatile Object virtualTouchscreen;
     // Volatile so input can check the display without waiting for the controller's lock.
     private volatile VirtualDisplay display;
     private volatile DisplayState displayState;
@@ -143,15 +144,34 @@ final class VirtualDisplayController {
         return permissionControllerPackage;
     }
 
+    private static final long ALLOWED_CONTENT_CACHE_MS = 200L;
+    private volatile boolean cachedAllowedContent;
+    private volatile long allowedContentCheckedAtMs;
+
+    private void invalidateAllowedContentCache() {
+        allowedContentCheckedAtMs = 0L;
+    }
+
     synchronized boolean setAllowedPackages(Set<String> packages) {
         boolean removed = !packages.containsAll(allowedPackages);
         allowedPackages = Set.copyOf(packages);
+        invalidateAllowedContentCache();
         if (removed) releaseDisplay();
         return removed;
     }
 
     private boolean allowedContent() {
-        return DisplayContentInspector.isAllowedContent(displayId, allowedPackages, HOME, permissionControllerPackage());
+        int id = displayId;
+        if (id <= Display.DEFAULT_DISPLAY) return false;
+        long now = SystemClock.uptimeMillis();
+        long checkedAt = allowedContentCheckedAtMs;
+        if (checkedAt != 0L && now - checkedAt < ALLOWED_CONTENT_CACHE_MS) {
+            return cachedAllowedContent;
+        }
+        boolean allowed = DisplayContentInspector.isAllowedContent(id, allowedPackages, HOME, permissionControllerPackage());
+        cachedAllowedContent = allowed;
+        allowedContentCheckedAtMs = now;
+        return allowed;
     }
 
     Set<String> audioPackages(ActivityManager manager) {
@@ -382,32 +402,28 @@ final class VirtualDisplayController {
             int flags = PlatformCompat.virtualDisplayFlags(Build.VERSION.SDK_INT);
             Handler mainHandler = new Handler(android.os.Looper.getMainLooper());
             DisplayState state = new DisplayState();
-            VirtualDisplay created = dm.createVirtualDisplay(
-                    DISPLAY_NAME, this.width, this.height, density, null, flags, state, mainHandler);
+            Object ownedVirtualDevice = null;
+            VirtualDisplay created = null;
+            // On Android 14+ (API 34+), prefer a VirtualDeviceManager VirtualDisplay with an independent
+            // ALWAYS_UNLOCKED display group and VirtualTouchscreen, falling back to DisplayManager if unavailable.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                VirtualDeviceDisplay vdmDisplay = tryCreateVirtualDeviceDisplay(
+                        sys, this.width, this.height, density, null, state, mainHandler);
+                if (vdmDisplay != null) {
+                    created = vdmDisplay.display;
+                    ownedVirtualDevice = vdmDisplay.virtualDevice;
+                }
+            }
+            if (created == null) {
+                created = dm.createVirtualDisplay(
+                        DISPLAY_NAME, this.width, this.height, density, null, flags, state, mainHandler);
+            }
             if (created == null || created.getDisplay() == null) {
+                closeVirtualDevice(ownedVirtualDevice);
                 if (tee != null) tee.close();
                 imageReader.close();
                 thread.quitSafely();
                 return fail("createVirtualDisplay returned null");
-            }
-
-            Object ownedVirtualDevice = null;
-            // On Android 17 (API 37+), DisplayManager's DisplayGroupAllocator ignores OWN_DISPLAY_GROUP for
-            // standalone virtual displays and places them in Group 0, which turns them OFF whenever the physical
-            // screen locks. Recreate via VirtualDeviceManager before attaching the capture surface so SurfaceFlinger
-            // never sees two displays share or tear down the same BufferQueue producer.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                    && (flags & PlatformCompat.OWN_DISPLAY_GROUP) != 0
-                    && displayGroupIdOf(created.getDisplay()) <= 0) {
-                DisplayState vdmState = new DisplayState();
-                VirtualDeviceDisplay upgraded = tryCreateVirtualDeviceDisplay(
-                        sys, this.width, this.height, density, null, vdmState, mainHandler);
-                if (upgraded != null) {
-                    try { created.release(); } catch (Throwable ignored) {}
-                    created = upgraded.display;
-                    state = vdmState;
-                    ownedVirtualDevice = upgraded.virtualDevice;
-                }
             }
             created.setSurface(displaySurface);
 
@@ -418,6 +434,11 @@ final class VirtualDisplayController {
             display = created;
             displayState = state;
             displayId = created.getDisplay().getDisplayId();
+            syncActualDisplaySize();
+            if (ownedVirtualDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                virtualTouchscreen = tryCreateVirtualTouchscreen(ownedVirtualDevice, displayId, this.width, this.height);
+            }
+            invalidateAllowedContentCache();
             keepDisplayInteractive("virtual display created");
             configureIme();
             status = "READY";
@@ -549,6 +570,89 @@ final class VirtualDisplayController {
         }
     }
 
+    private static void closeVirtualTouchscreen(Object touchscreen) {
+        if (touchscreen == null) return;
+        try {
+            touchscreen.getClass().getMethod("close").invoke(touchscreen);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private static Object tryCreateVirtualTouchscreen(Object device, int targetDisplayId, int w, int h) {
+        if (device == null || targetDisplayId <= Display.DEFAULT_DISPLAY || w <= 0 || h <= 0) return null;
+        try {
+            Class<?> configClass = Class.forName("android.hardware.input.VirtualTouchscreenConfig");
+            Class<?> builderClass = Class.forName("android.hardware.input.VirtualTouchscreenConfig$Builder");
+            Object builder = builderClass.getConstructor(int.class, int.class).newInstance(w, h);
+            builderClass.getMethod("setAssociatedDisplayId", int.class).invoke(builder, targetDisplayId);
+            builderClass.getMethod("setInputDeviceName", String.class).invoke(builder, "DD-Remote Touch");
+            Object config = builderClass.getMethod("build").invoke(builder);
+            Object touch = device.getClass().getMethod("createVirtualTouchscreen", configClass).invoke(device, config);
+            if (touch != null) {
+                Log.i(TAG, "Attached VirtualTouchscreen for display id=" + targetDisplayId + " (" + w + "x" + h + ")");
+            }
+            return touch;
+        } catch (Throwable error) {
+            Log.d(TAG, "VirtualTouchscreen unavailable; using InputManager injection: " + safeMessage(error));
+            return null;
+        }
+    }
+
+    private boolean sendVirtualTouch(int action, int pointerId, int x, int y, float pressure) {
+        Object touch = virtualTouchscreen;
+        if (touch == null) return false;
+        try {
+            int vAction;
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) vAction = 1; // ACTION_DOWN
+            else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) vAction = 2; // ACTION_UP
+            else if (action == MotionEvent.ACTION_MOVE) vAction = 3; // ACTION_MOVE
+            else if (action == MotionEvent.ACTION_CANCEL) vAction = 4; // ACTION_CANCEL
+            else return false;
+            Class<?> eventClass = Class.forName("android.hardware.input.VirtualTouchEvent");
+            Class<?> builderClass = Class.forName("android.hardware.input.VirtualTouchEvent$Builder");
+            Object builder = builderClass.getConstructor().newInstance();
+            builderClass.getMethod("setPointerId", int.class).invoke(builder, pointerId);
+            builderClass.getMethod("setToolType", int.class).invoke(builder, 1); // TOOL_TYPE_FINGER
+            builderClass.getMethod("setAction", int.class).invoke(builder, vAction);
+            builderClass.getMethod("setX", float.class).invoke(builder, (float) x);
+            builderClass.getMethod("setY", float.class).invoke(builder, (float) y);
+            if (vAction == 1 || vAction == 3) {
+                builderClass.getMethod("setPressure", float.class).invoke(builder, Math.max(1f, pressure * 255f));
+                builderClass.getMethod("setMajorAxisSize", float.class).invoke(builder, 10f);
+            }
+            Object event = builderClass.getMethod("build").invoke(builder);
+            touch.getClass().getMethod("sendTouchEvent", eventClass).invoke(touch, event);
+            return true;
+        } catch (Throwable error) {
+            Log.w(TAG, "VirtualTouchscreen sendTouchEvent failed; falling back to InputManager: " + safeMessage(error));
+            closeVirtualTouchscreen(virtualTouchscreen);
+            virtualTouchscreen = null;
+            return false;
+        }
+    }
+
+    private void syncActualDisplaySize() {
+        VirtualDisplay current = display;
+        if (current == null) return;
+        Display target = current.getDisplay();
+        if (target == null) return;
+        try {
+            Class<?> infoClass = Class.forName("android.view.DisplayInfo");
+            Object info = infoClass.getConstructor().newInstance();
+            boolean ok = (Boolean) Display.class.getMethod("getDisplayInfo", infoClass).invoke(target, info);
+            if (ok) {
+                int lw = infoClass.getField("logicalWidth").getInt(info);
+                int lh = infoClass.getField("logicalHeight").getInt(info);
+                if (lw > 0 && lh > 0) {
+                    this.width = lw;
+                    this.height = lh;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void configureIme() {
         if (imePolicy == null) imePolicy = DisplayImePolicy.open();
         // The keyboard belongs to this display, so the phone's own screen never shows it. The DD-Remote keyboard
@@ -668,6 +772,11 @@ final class VirtualDisplayController {
             display.setSurface(pipe.surface);
             this.width = newWidth;
             this.height = newHeight;
+            if (virtualDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                closeVirtualTouchscreen(virtualTouchscreen);
+                virtualTouchscreen = tryCreateVirtualTouchscreen(virtualDevice, displayId, this.width, this.height);
+            }
+            invalidateAllowedContentCache();
             frames = pipe.store;
             reader = pipe.reader;
             surfaceTee = pipe.tee;
@@ -990,6 +1099,7 @@ final class VirtualDisplayController {
         boolean ok = exit == 0 && !output.contains("Error:");
         if (ok) {
             lastLaunchedComponent = component.flattenToShortString();
+            invalidateAllowedContentCache();
         } else {
             lastError = "Android could not start the selected activity";
         }
@@ -1210,6 +1320,28 @@ final class VirtualDisplayController {
             int encoded = action;
             if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
                 encoded = action | (actionIndex << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+            }
+            if (virtualTouchscreen != null) {
+                boolean vOk = true;
+                if (action == MotionEvent.ACTION_MOVE) {
+                    for (int i = 0; i < count; i++) {
+                        if (!sendVirtualTouch(MotionEvent.ACTION_MOVE, ids[i], xs[i], ys[i], 0.72f)) {
+                            vOk = false;
+                            break;
+                        }
+                    }
+                } else if (action == MotionEvent.ACTION_CANCEL) {
+                    for (int i = 0; i < count; i++) {
+                        if (!sendVirtualTouch(MotionEvent.ACTION_CANCEL, ids[i], xs[i], ys[i], 0f)) {
+                            vOk = false;
+                            break;
+                        }
+                    }
+                } else {
+                    int idx = (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) ? actionIndex : 0;
+                    vOk = sendVirtualTouch(action, ids[idx], xs[idx], ys[idx], ending ? 0f : 0.72f);
+                }
+                if (vOk) return true;
             }
             MotionEvent event = obtainMultiTouchEvent(safeDown, safeEvent, encoded, ids, xs, ys,
                     ending ? 0f : 0.72f);
@@ -1507,8 +1639,11 @@ final class VirtualDisplayController {
         try {
             if (display != null) display.release();
         } catch (Throwable ignored) {}
+        closeVirtualTouchscreen(virtualTouchscreen);
+        virtualTouchscreen = null;
         closeVirtualDevice(virtualDevice);
         virtualDevice = null;
+        invalidateAllowedContentCache();
         try {
             if (h264Encoder != null) h264Encoder.close();
         } catch (Throwable ignored) {}
@@ -1688,9 +1823,24 @@ final class VirtualDisplayController {
 
     private void wakeDisplayGroup(Object pm) {
         try {
+            IBinder binder = (IBinder) Class.forName("android.os.ServiceManager")
+                    .getDeclaredMethod("getService", String.class).invoke(null, Context.POWER_SERVICE);
+            if (binder != null) {
+                Object powerService = Class.forName("android.os.IPowerManager$Stub")
+                        .getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
+                Class.forName("android.os.IPowerManager")
+                        .getMethod("wakeUpWithDisplayId", long.class, int.class, String.class, int.class, String.class)
+                        .invoke(powerService, SystemClock.uptimeMillis(), WAKE_REASON_APPLICATION,
+                                "android.server.wm:display_wakeup", displayId, "com.android.shell");
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
             pm.getClass().getMethod("wakeUp", long.class, int.class, String.class, int.class)
                     .invoke(pm, SystemClock.uptimeMillis(), WAKE_REASON_APPLICATION, "android.server.wm:display_wakeup", displayId);
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
+            Log.d(TAG, "wakeDisplayGroup unavailable: " + safeMessage(error));
         }
     }
 
@@ -1725,6 +1875,10 @@ final class VirtualDisplayController {
     }
 
     private void injectTap(int targetDisplayId, int x, int y, int durationMs) throws Exception {
+        if (virtualTouchscreen != null && sendVirtualTouch(MotionEvent.ACTION_DOWN, 0, x, y, 0.72f)) {
+            SystemClock.sleep(durationMs);
+            if (sendVirtualTouch(MotionEvent.ACTION_UP, 0, x, y, 0f)) return;
+        }
         long downTime = SystemClock.uptimeMillis();
         MotionEvent down = obtainTouchEvent(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0.72f);
         MotionEvent up = obtainTouchEvent(downTime, downTime + durationMs, MotionEvent.ACTION_UP, x, y, 0f);
@@ -1741,6 +1895,23 @@ final class VirtualDisplayController {
     }
 
     private void injectSwipe(int targetDisplayId, int x1, int y1, int x2, int y2, int durationMs) throws Exception {
+        if (virtualTouchscreen != null && sendVirtualTouch(MotionEvent.ACTION_DOWN, 0, x1, y1, 0.65f)) {
+            int steps = Math.max(4, Math.min(18, durationMs / 30));
+            long downTime = SystemClock.uptimeMillis();
+            boolean ok = true;
+            for (int i = 1; i < steps && ok; i++) {
+                float t = (float) i / steps;
+                long rem = downTime + Math.round(durationMs * t) - SystemClock.uptimeMillis();
+                if (rem > 0) SystemClock.sleep(rem);
+                ok = sendVirtualTouch(MotionEvent.ACTION_MOVE, 0,
+                        Math.round(x1 + (x2 - x1) * t), Math.round(y1 + (y2 - y1) * t), 0.65f);
+            }
+            if (ok) {
+                long rem = downTime + durationMs - SystemClock.uptimeMillis();
+                if (rem > 0) SystemClock.sleep(rem);
+                if (sendVirtualTouch(MotionEvent.ACTION_UP, 0, x2, y2, 0f)) return;
+            }
+        }
         long downTime = SystemClock.uptimeMillis();
         int steps = Math.max(4, Math.min(18, durationMs / 30));
         MotionEvent down = obtainTouchEvent(downTime, downTime, MotionEvent.ACTION_DOWN, x1, y1, 0.65f);

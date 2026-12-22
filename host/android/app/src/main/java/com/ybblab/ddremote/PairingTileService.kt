@@ -148,7 +148,7 @@ class PairingTileService : TileService() {
         }
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         panel = dialog
-        if (!pairing.isPreviouslyPaired) pairing.startRequiredPairing(PairingInput.APP)
+        if (!pairing.isShellReady) pairing.startRequiredPairing(PairingInput.APP)
 
         val watchJob = MainScope().launch {
             pairing.pairingTrustState.collect { trust ->

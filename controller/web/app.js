@@ -48,6 +48,10 @@
       forgetFoot: '取消配对后，这台控制端需要重新配对才能连接这台 Android 设备。', retry: '重试', thisPhone: '这台 Android 设备',
       linkConnecting: n => n ? `正在连接 ${n}` : '正在连接 Android 设备', linkOpening: '正在打开虚拟屏幕', linkLost: '连接中断，正在重连',
       linkEngineAccess: 'Android 设备需要重新授权', linkEngineAccessHelp: 'Android 设备已在线，但 DD远程 还拿不到系统权限（无线调试、Shizuku 或 Root），所以暂时没有画面。请在该设备上打开 DD远程 完成授权，授权后画面会自动出现。',
+      linkEngineFailed: 'Android 远程服务暂未恢复',
+      linkEngineStartFailed: '启动远程引擎失败。请在被控端打开 DD远程检查授权，或重启远程服务。后台还会继续尝试。',
+      linkEngineDisplayFailed: '远程引擎在线，但虚拟屏幕还没能恢复。请在被控端检查服务状态。',
+      launchDisplayUnavailable: '虚拟屏幕还没准备好，暂时无法打开应用。',
       linkEngine: 'Android 设备正在恢复远程服务', linkEngineHelp: '等待 Android 设备恢复虚拟屏幕。如果持续无法恢复，请在 Android 设备上检查系统授权。',
       engineUnavailable: 'Android 设备的远程服务暂时没有响应。',
       textFailed: '文字未能输入 Android 设备，请重试。',
@@ -140,6 +144,10 @@
       forgetFoot: 'This controller then needs to pair with this Android device again.', retry: 'Try again', thisPhone: 'this Android device',
       linkConnecting: n => n ? `Connecting to ${n}` : 'Connecting to Android device', linkOpening: 'Opening the virtual screen', linkLost: 'Connection lost, reconnecting',
       linkEngineAccess: 'The Android device needs permission again', linkEngineAccessHelp: 'The device is online, but DD-Remote cannot get its system permission yet (wireless debugging, Shizuku or root), so there is no picture. Open DD-Remote on the device to grant it; the picture appears by itself afterwards.',
+      linkEngineFailed: 'Android remote service has not recovered',
+      linkEngineStartFailed: 'The remote engine could not start. Check access in DD-Remote on the Android device or restart the remote service. Background retries will continue.',
+      linkEngineDisplayFailed: 'The remote engine is online, but the virtual screen has not recovered. Check the service on the Android device.',
+      launchDisplayUnavailable: 'The virtual screen is not ready. Try opening the app again shortly.',
       linkEngine: 'The Android device is restarting its remote service', linkEngineHelp: 'Waiting for the virtual screen. If it stalls, check the system permission on the Android device.',
       engineUnavailable: "The Android device's remote service is not answering right now.",
       textFailed: 'The text could not be entered on the Android device. Try again.',
@@ -307,11 +315,9 @@
   const inApp = framed || !!nativeHost;
   if (inApp) document.documentElement.classList.add('embedded');
   // A phone or tablet held in the hand: the page behaves like an app there, not a web page (no zoom, no callouts),
-  // and its bar is the Android device's own navigation bar. Also match touch devices with an external mouse/trackpad.
-  let touchUI = typeof matchMedia === 'function' && (
-    matchMedia('(hover: none) and (pointer: coarse)').matches ||
-    matchMedia('(any-pointer: coarse)').matches
-  );
+  // and its bar is the Android device's own navigation bar. Avoid (any-pointer: coarse), which falsely matches
+  // Windows touchscreens, 2-in-1s and drawing tablets.
+  let touchUI = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
   if (touchUI) document.documentElement.classList.add('touch');
   const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
   let parentOrigin = '';
@@ -414,6 +420,7 @@
   onSeg($('lang-list'), pref => applyLang(pref, true));
 
   let displayW = 720, displayH = 1280;
+  let displayRevision = 0, paintedDisplayRevision = -1;
   let reportedBarHeight = 0, screenSizeSet = false;
   const navbar = $('navbar');
   // A light tap of the hand, as the device's own navigation keys give.
@@ -427,6 +434,8 @@
     if (!w || !h) return;
     const changed = !screenSizeSet || w !== displayW || h !== displayH;
     if (changed) {
+      cancelActivePointers();
+      displayRevision += 1;
       displayW = w; displayH = h;
       screenSizeSet = true;
       screen.style.setProperty('--ar', String(w / h));
@@ -461,8 +470,14 @@
   let stopped = false, hasRenderedFrame = false;
   let pendingJpeg = null, decodingJpeg = false, homeVideoGeneration = 0;
   let engineRecovering = false;
-  let engineReason = ''; // 'access' while the phone has no way to start its engine.
-  const engineTitle = () => engineReason === 'access' ? words.linkEngineAccess : words.linkEngine;
+  let engineReason = '';
+  const engineNeedsAction = () => ['access', 'startup_failed', 'engine_timeout', 'display_unavailable'].includes(engineReason);
+  const engineTitle = () => engineReason === 'access' ? words.linkEngineAccess
+    : engineNeedsAction() ? words.linkEngineFailed : words.linkEngine;
+  const engineHelp = () => engineReason === 'access' ? words.linkEngineAccessHelp
+    : engineReason === 'display_unavailable' ? words.linkEngineDisplayFailed
+    : engineNeedsAction() ? words.linkEngineStartFailed
+    : [words.linkEngineHelp, words.linkAttempt(linkAttempts)].filter(Boolean).join(' ');
   let ws = null, wsAuthed = false, wsOpenedOnce = false, wsConsecutiveFails = 0;
   let mediaWs = null, mediaRetry = 0, mediaConnectTimer = 0, sessionId = '', iceServers = [], sentQuality = '';
   let lastMediaAt = 0;
@@ -542,14 +557,17 @@
     statusPill.classList.toggle('good', isGood);
     statusPill.classList.toggle('fair', !isPoor && isWarn && connOnline);
     statusPill.classList.toggle('poor', isPoor);
+    const route = videoRoute();
+    const shortRoute = route === '–' ? '' : route.split(' · ')[0];
     const rttEl = $('nav-rtt');
     if (rttEl) {
-      if (rttMs !== null && connOnline) rttEl.textContent = `${Math.round(rttMs)} ms`;
-      else if (isErr) rttEl.textContent = words.navOffline;
+      if (rttMs !== null && connOnline) {
+        const ms = `${Math.round(rttMs)} ms`;
+        rttEl.textContent = shortRoute && window.innerWidth > 520 ? `${shortRoute} · ${ms}` : ms;
+      } else if (isErr) rttEl.textContent = words.navOffline;
       else if (linkKind === 'lost') rttEl.textContent = words.navReconnecting;
       else rttEl.textContent = connOnline ? words.connected : words.navConnecting;
     }
-    const route = videoRoute();
     const parts = [];
     if (connOnline && videoTransport && route !== '–') parts.push(route);
     else if (connStateText) parts.push(connStateText);
@@ -602,7 +620,7 @@
       return;
     }
     pendingVideoFrame?.frame.close();
-    pendingVideoFrame = { source, transport, frame };
+    pendingVideoFrame = { source, transport, frame, revision: displayRevision };
     if (!paintScheduled) { paintScheduled = true; requestAnimationFrame(paintVideoFrame); }
   }
 
@@ -625,13 +643,18 @@
       dropDecoder(transport);
       source = null;
     }
-    if (!isKey && (!source || source.waitingForKey)) {
+    if (!isKey && (!source || source.waitingForKey || source.decoder.decodeQueueSize > 4)) {
+      if (source && source.decoder.decodeQueueSize > 4) source.waitingForKey = true;
       requestKeyFrame(transport);
       return;
     }
     try {
       if (!source) {
-        source = { lastPts: -Infinity, waitingForKey: true };
+        source = {
+          lastPts: -Infinity, waitingForKey: true,
+          displayW: h264Config?.displayWidth || h264Config?.width,
+          displayH: h264Config?.displayHeight || h264Config?.height
+        };
         decoders.set(transport, source);
         source.decoder = new VideoDecoder({
           output: frame => decoderOutput(source, transport, frame),
@@ -702,6 +725,16 @@
           chosen = sw;
           support = swSupport;
         }
+      } else if (!support.supported && softwareDecode) {
+        const plain = { ...cfg };
+        delete plain.hardwareAcceleration;
+        const plainSupport = await VideoDecoder.isConfigSupported(plain);
+        if (gen !== decoderGen || !preferH264) return;
+        if (plainSupport.supported) {
+          softwareDecode = false;
+          chosen = plain;
+          support = plainSupport;
+        }
       }
       if (!support.supported) { fallbackToJpeg(); return; }
       decoderConfig = chosen;
@@ -726,12 +759,13 @@
     const pending = pendingVideoFrame;
     pendingVideoFrame = null;
     if (!pending) return;
-    const { frame: videoFrame, source, transport } = pending;
+    const { frame: videoFrame, source, transport, revision } = pending;
     try {
       if (engineRecovering || (localHomeShown && !localHomeLeaving) ||
           decoders.get(transport) !== source || !acceptsVideo(transport)) return;
       try {
-        drawPicture(videoFrame, videoFrame.displayWidth, videoFrame.displayHeight);
+        const matching = source.displayW === displayW && source.displayH === displayH;
+        drawPicture(videoFrame, videoFrame.displayWidth, videoFrame.displayHeight, matching ? revision : -1);
       } catch (_) {
         decoderFailed(source, transport);
         return;
@@ -749,7 +783,10 @@
     }
   }
 
-  function drawPicture(image, width, height) {
+  function drawPicture(image, width, height, revision) {
+    // Hardware AVC encoders align scaled stream dimensions up to 16px macroblocks. Reject only a mismatched orientation/ratio.
+    const aspectMatches = Math.abs(width * displayH - height * displayW) <= 16 * Math.max(displayW, displayH);
+    paintedDisplayRevision = aspectMatches ? revision : -1;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     ctx.drawImage(image, 0, 0, width, height);
@@ -1072,7 +1109,7 @@
   async function renderJpegBlob(blob, transport, socket = null) {
     if (engineRecovering || (localHomeShown && !localHomeLeaving)) return;
     // Retain the visible picture during decoding and keep only the newest frame waiting to decode.
-    pendingJpeg = { blob, transport, socket, h264Pts: lastPaintedPts, homeVideoGeneration };
+    pendingJpeg = { blob, transport, socket, h264Pts: lastPaintedPts, homeVideoGeneration, revision: displayRevision };
     if (decodingJpeg) return;
     decodingJpeg = true;
     while (pendingJpeg) {
@@ -1085,7 +1122,7 @@
         if (next.transport === 'ws') {
           if (next.socket !== mediaWs || !acceptsVideo('ws') || next.h264Pts !== lastPaintedPts) continue;
         } else if (live() || canResumeDirect()) continue;
-        drawPicture(bitmap.image || bitmap, bitmap.width, bitmap.height);
+        drawPicture(bitmap.image || bitmap, bitmap.width, bitmap.height, next.revision);
         picturePresented(next.transport, next.transport === 'ws' ? 'JPEG' : 'HTTP');
       } catch (_) {
         // A frame that fails to decode leaves the previous picture on screen.
@@ -1655,7 +1692,7 @@
         setDisplaySize(msg.width, msg.height);
         if (msg.type === 'status') {
           scheduleFit();
-          if (orientationCapable && live() && !controllerView && !workspace.hidden) activateControllerView();
+          if (orientationCapable && live() && !controllerView && !inMultiWindow && !workspace.hidden) activateControllerView();
         }
         let homeVisible = false;
         if (typeof msg.home === 'boolean') {
@@ -1745,6 +1782,7 @@
 
   function localizeServerError(code) {
     if (code === 'engine_unavailable') return words.engineUnavailable;
+    if (code === 'launch_display_unavailable') return words.launchDisplayUnavailable;
     if (code === 'unsupported_size' || code === 'resize_failed') return words.sizeFailed;
     if (code === 'too_many_requests') return words.tooManyRequests;
     return words.operationFailed;
@@ -1895,10 +1933,11 @@
     const ended = linkKind === 'ended';
     const failed = linkKind === 'failed';
     const picture = linkKind === 'picture';
-    const showActions = failed || picture || ended;
-    $('link-spin').hidden = failed || ended;
+    const engineIssue = linkKind === 'engine' && engineNeedsAction();
+    const showActions = failed || picture || ended || engineIssue;
+    $('link-spin').hidden = failed || ended || engineIssue;
     const icon = $('link-icon');
-    if (icon) icon.hidden = !(failed || ended);
+    if (icon) icon.hidden = !(failed || ended || engineIssue);
     $('link-actions').hidden = !showActions;
     const cancelPhones = $('link-cancel-phones');
     if (cancelPhones) cancelPhones.hidden = !inApp || showActions;
@@ -1918,8 +1957,7 @@
       : words.linkConnecting(phoneName);
     $('link-detail').textContent = failed ? words.linkFailedWhy
       : picture ? words.linkPictureHelp
-      : linkKind === 'engine' ? (engineReason === 'access' ? words.linkEngineAccessHelp
-        : [words.linkEngineHelp, words.linkAttempt(linkAttempts)].filter(Boolean).join(' '))
+      : linkKind === 'engine' ? engineHelp()
       : words.linkAttempt(linkAttempts);
   }
   setInterval(() => {
@@ -2119,7 +2157,7 @@
     if (previewRequest || now - lastPreviewRequestAt < (checkBlack ? 5000 : 1800)) return;
     const request = previewRequest = new AbortController();
     lastPreviewRequestAt = now;
-    const generation = homeVideoGeneration, socket = ws, previousPaint = lastPaintAt;
+    const generation = homeVideoGeneration, socket = ws, previousPaint = lastPaintAt, revision = displayRevision;
     const deadline = setTimeout(() => request.abort(), 4000);
     let bitmap;
     try {
@@ -2130,7 +2168,7 @@
           generation !== homeVideoGeneration || (localHomeShown && !localHomeLeaving)) return;
       if (checkBlack ? !preferH264 || blackSince === null || !isBlackPicture(canvas) || isBlackPicture(source)
                      : lastPaintAt !== previousPaint) return;
-      drawPicture(source, bitmap.width, bitmap.height);
+      drawPicture(source, bitmap.width, bitmap.height, revision);
       lastPreviewAt = performance.now();
       hasRenderedFrame = true;
       if (localHomeLeaving) finishLeavingHome();
@@ -2249,18 +2287,21 @@
   $('back').addEventListener('click', () => sendWsOrRest({ type: 'key', key: 4 }, 'key', { key: 4 }));
   $('home').addEventListener('click', () => sendWsOrRest({ type: 'key', key: 3 }, 'key', { key: 3 }));
   function point(event) {
+    if (canvas.hidden || paintedDisplayRevision !== displayRevision) return null;
     const box = screen.getBoundingClientRect();
     // In controller-fill mode the remote screen fills the whole viewport and stretches to match it; map taps
     // linearly over the frame, not inside a letterboxed picture.
-    if (edgeToEdge && document.documentElement.classList.contains('controller-view') && !canvas.hidden) {
+    if (edgeToEdge && document.documentElement.classList.contains('controller-view')) {
       return {
         x: Math.max(0, Math.min(displayW - 1, Math.floor((event.clientX - box.left) * displayW / box.width))),
         y: Math.max(0, Math.min(displayH - 1, Math.floor((event.clientY - box.top) * displayH / box.height)))
       };
     }
-    const aspect = edgeToEdge && !canvas.hidden && canvas.height > 0 ? canvas.width / canvas.height : displayW / displayH;
-    const w = Math.min(box.width, box.height * aspect), h = w / aspect;
-    if (!(w > 0) || !(h > 0)) return { x: 0, y: 0 };
+    const aspect = canvas.width / canvas.height;
+    // Desktop fills the element; mobile edge-to-edge uses object-fit: contain.
+    const w = edgeToEdge ? Math.min(box.width, box.height * aspect) : box.width;
+    const h = edgeToEdge ? w / aspect : box.height;
+    if (!(w > 0) || !(h > 0)) return null;
     const left = box.left + (box.width - w) / 2, top = box.top + (box.height - h) / 2;
     return {
       x: Math.max(0, Math.min(displayW - 1, Math.floor((event.clientX - left) * displayW / w))),
@@ -2376,6 +2417,7 @@
         }
       }
     }
+    if (!p) return;
     const slot = slotFor(e.pointerId);
     if (slot < 0) return;
     const first = fingers.size === 0;
@@ -2395,6 +2437,7 @@
     const samples = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     const latest = samples.length ? samples[samples.length - 1] : e;
     const p = point(latest);
+    if (!p) { cancelActivePointers(); return; }
     finger.x = p.x;
     finger.y = p.y;
     scheduleMove(latest.timeStamp || e.timeStamp);
@@ -2412,7 +2455,7 @@
       } else if (!cancel && c.side === 'bottom' && -dy > EDGE_TRIGGER) goHomeGesture();
       else if (!cancel && c.side === 'left' && dx > EDGE_TRIGGER) goBackGesture();
       else if (!cancel && c.side === 'right' && -dx > EDGE_TRIGGER) goBackGesture();
-      else if (!cancel && Math.hypot(dx, dy) < 12 && inputChannel()) {
+      else if (!cancel && c.p && paintedDisplayRevision === displayRevision && Math.hypot(dx, dy) < 12 && inputChannel()) {
         // An edge tap is still a tap.
         gestureDownTime = c.t;
         const channel = inputChannel();
@@ -2426,6 +2469,7 @@
     if (!finger) return;
     e.preventDefault();
     const p = point(e);
+    if (!p) { cancelActivePointers(); return; }
     finger.x = p.x;
     finger.y = p.y;
     cancelScheduledMove();
@@ -2456,6 +2500,7 @@
     if (!wheelAcc) return;
     const w = wheelAcc;
     wheelAcc = null;
+    if (w.revision !== displayRevision || paintedDisplayRevision !== displayRevision) return;
     sendWsOrRest({ type: 'scroll', x: w.x, y: w.y, dx: w.dx, dy: w.dy }, 'swipe', {
       x1: w.x, y1: w.y, x2: w.x, y2: Math.max(0, Math.min(displayH - 1, Math.round(w.y + w.dy * 40))), duration: 140
     });
@@ -2493,12 +2538,15 @@
   screen.addEventListener('wheel', e => {
     e.preventDefault();
     const p = point(e);
+    if (!p) return;
     if (e.ctrlKey && inputChannel()) { pinchStep(e, p); return; }
     const unit = e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 8 : 1 / 40;
     // A browser wheel down means content moves up; Android reports that as a negative scroll axis.
     const dx = Math.max(-12, Math.min(12, e.deltaX * unit));
     const dy = Math.max(-12, Math.min(12, -e.deltaY * unit));
-    if (!wheelAcc) wheelAcc = { x: p.x, y: p.y, dx: 0, dy: 0 };
+    if (!wheelAcc || wheelAcc.revision !== displayRevision) {
+      wheelAcc = { x: p.x, y: p.y, dx: 0, dy: 0, revision: displayRevision };
+    }
     wheelAcc.x = p.x; wheelAcc.y = p.y;
     wheelAcc.dx = Math.max(-12, Math.min(12, wheelAcc.dx + dx));
     wheelAcc.dy = Math.max(-12, Math.min(12, wheelAcc.dy + dy));
@@ -2868,6 +2916,7 @@
   // takes the space above the bar instead: same shape, and about one Android dp per CSS pixel here.
   let touchController = touchUI;
   let fitScreen = touchController;
+  let inMultiWindow = false;
   function loadFitPreference() {
     fitScreen = touchController;
     try {
@@ -2897,7 +2946,7 @@
     return box.width >= box.height ? { w: long, h: short, dpi } : { w: short, h: long, dpi };
   }
   function applyFit() {
-    if (!fitScreen || controllerView || !live() || keyboardInset > 0) return;
+    if (!fitScreen || controllerView || inMultiWindow || !live() || keyboardInset > 0) return;
     // Space taken from the bottom alone (the on-screen keyboard, also while it slides away) leaves the virtual
     // screen as it is; turning this device always changes the width, and the space coming back fits again.
     const box = stage.getBoundingClientRect();
@@ -3100,7 +3149,7 @@
     setTimeout(check, 30);
   }
   function activateControllerView() {
-    if (!orientationCapable || !live() || workspace.hidden) return;
+    if (!orientationCapable || inMultiWindow || !live() || workspace.hidden) return;
     if (controllerView) return;
     controllerView = true;
     controllerOrientation = 'portrait';
@@ -3816,8 +3865,16 @@
 
   function arrangeToolbar(platform) {
     const root = document.documentElement;
+    const desktop = platform === 'macos' || platform === 'windows' || platform === 'linux';
     const mobile = platform === 'ios' || platform === 'ipados' || platform === 'android';
-    if (mobile && !touchUI) {
+    if (desktop && (touchUI || touchController || fitScreen)) {
+      touchUI = false;
+      touchController = false;
+      fitScreen = false;
+      clearTimeout(fitTimer);
+      root.classList.remove('touch');
+      if (typeof updateSizeControls === 'function') updateSizeControls();
+    } else if (mobile && !touchUI) {
       touchUI = true;
       touchController = true;
       root.classList.add('touch');
@@ -3832,6 +3889,14 @@
 
   window.addEventListener('message', e => {
     if (!acceptParentMessage(e)) return;
+    if (e.data.type === 'multi_window') {
+      inMultiWindow = e.data.active === true;
+      if (inMultiWindow) {
+        clearTimeout(fitTimer);
+        if (controllerView) leaveControllerView(true);
+      } else scheduleFit();
+      return;
+    }
     if (e.data.type === 'keyboard_inset') { updateKeyboardInset(e.data.bottom); return; }
     if (e.data.type === 'session_resumed') { pathChanged(); return; }
     if (e.data.type === 'network_changed') { pathChanged(true); return; }
@@ -3839,7 +3904,7 @@
     if (e.data.type === 'safe_area') { setSafeArea(e.data); return; }
     if (e.data.type === 'orientation_capability') {
       orientationCapable = e.data.enabled === true;
-      if (orientationCapable && live() && !controllerView && !workspace.hidden) activateControllerView();
+      if (orientationCapable && live() && !controllerView && !inMultiWindow && !workspace.hidden) activateControllerView();
       else if (!orientationCapable && controllerView) leaveControllerView(true);
       scheduleFit();
       return;

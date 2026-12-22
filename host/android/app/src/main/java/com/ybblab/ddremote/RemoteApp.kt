@@ -110,7 +110,10 @@ class RemoteApp : Application(), AdbPairingHost {
         lock = AccessLock(
             read = { lockPrefs.getString("state", "") ?: "" },
             write = { check(lockPrefs.edit().putString("state", it).commit()) },
-            seal = HardwareSeal("dd-remote-access-password"),
+            seal = HardwareSeal(
+                "dd-remote-access-password",
+                canResetBrokenKey = { lockPrefs.getString("state", "").isNullOrEmpty() },
+            ),
             elapsed = android.os.SystemClock::elapsedRealtime,
             onChanged = { trust.invalidatePairingPolicy() },
         )

@@ -8,6 +8,17 @@
 All notable changes to DD-Remote are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.9]
+
+- **Merged upstream DD-Remote v0.3.3 fixes:**
+  - Fixed cold-start crashes, lost pairings after reboot, access password setup or change failures, and Root / Shizuku engine launch issues on affected devices; the home screen now explains when Wireless debugging was turned off and links to Developer options.
+  - Improved streaming smoothness and decoder recovery: raised the outbound video queue limit, checked allowed content before redrawing, and tightened decoder backlog handling plus touch coordinate validation across display size changes.
+  - Android 14 and later now prefer a VirtualDevice display with a virtual touchscreen, improving locked-screen touch response.
+  - Fixed blank screens caused by system proxies on the Windows controller and touch-screen PCs being misdetected as mobile layouts.
+  - Added small-window / split-screen support to the Android controller (leaving fill-screen controller view while multi-window is active), and the bottom bar now shows the active route and latency.
+  - Improved host LAN compatibility with VPN / Ethernet and virtual LANs; this fork keeps its `IP:port` + certificate-fingerprint pairing flow and its 5-second on-demand keyframe policy.
+- Protocol-compatible; update both host and controller together.
+
 ## [0.3.8]
 
 - **Collapsible, draggable floating ball:** the control bar in both portrait and landscape can collapse into a floating ball that can be dragged and remembers its position. Portrait shows the overlaying bottom bar by default with the system status bar hidden; in landscape the floating ball summons the bottom bar and system status bar over the picture. The collapse button no longer uses a bright background that made its icon hard to see.

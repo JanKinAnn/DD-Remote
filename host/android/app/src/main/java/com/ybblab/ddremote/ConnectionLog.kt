@@ -87,10 +87,12 @@ class ConnectionLog(
     val intactState: StateFlow<Boolean?> = _intactState.asStateFlow()
 
     init {
-        readTailLines(1).lastOrNull()?.let { line ->
-            decode(line)?.let {
-                lastSeq = it.optLong("seq")
-                lastHash = it.optString("hash")
+        runCatching {
+            readTailLines(1).lastOrNull()?.let { line ->
+                decode(line)?.let {
+                    lastSeq = it.optLong("seq")
+                    lastHash = it.optString("hash")
+                }
             }
         }
         _version.value = lastSeq

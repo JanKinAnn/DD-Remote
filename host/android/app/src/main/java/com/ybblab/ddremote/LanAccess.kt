@@ -67,9 +67,9 @@ internal class LanAccess(private val context: Context) {
     private val expirePending = Runnable { setEnabled(false) }
 
     init {
-        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+        val wifiRequest = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
-        manager.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 if (chosen == null && approvedNetwork != null) {
                     manager.getLinkProperties(network)?.let { tryReattach(network, it) }
@@ -111,7 +111,11 @@ internal class LanAccess(private val context: Context) {
                     setEnabled(false)
                 }
             }
-        }, handler)
+        }
+        manager.registerNetworkCallback(wifiRequest, callback, handler)
+        val vpnRequest = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+        runCatching { manager.registerNetworkCallback(vpnRequest, callback, handler) }
     }
 
     private fun tryReattach(network: Network, properties: LinkProperties) {
@@ -142,16 +146,25 @@ internal class LanAccess(private val context: Context) {
         }
         wanted = true
         if (chosen != null) return
-        val candidates = manager.allNetworks.filter { network ->
+        val wifiCandidates = manager.allNetworks.filter { network ->
             manager.getNetworkCapabilities(network)?.let {
                 it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                     it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             } == true && address(manager.getLinkProperties(network)) != null
         }
-        val wifi = manager.activeNetwork?.takeIf { it in candidates } ?: candidates.singleOrNull() ?: return
-        val properties = manager.getLinkProperties(wifi)
+        val fallbackCandidates = if (wifiCandidates.isNotEmpty()) emptyList() else {
+            manager.allNetworks.filter { network ->
+                manager.getNetworkCapabilities(network)?.let {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                        it.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                } == true && address(manager.getLinkProperties(network)) != null
+            }
+        }
+        val candidates = wifiCandidates.ifEmpty { fallbackCandidates }
+        val selected = manager.activeNetwork?.takeIf { it in candidates } ?: candidates.firstOrNull() ?: return
+        val properties = manager.getLinkProperties(selected)
         handler.removeCallbacks(expirePending)
-        chosen = wifi
+        chosen = selected
         blocked = false
         approvedNetwork = fingerprint(properties)
         update(properties)
@@ -257,12 +270,16 @@ internal class LanAccess(private val context: Context) {
     private fun address(properties: LinkProperties?): Pair<Inet4Address, IpPrefix>? {
         val link = properties?.linkAddresses?.firstOrNull {
             val ip = it.address
-            ip is Inet4Address && ip.isSiteLocalAddress && !ip.isLoopbackAddress && it.prefixLength in 1..30
+            ip is Inet4Address && isPrivateLanAddress(ip) && it.prefixLength in 1..32
         } ?: return null
         return (link.address as Inet4Address) to IpPrefix(link.address, link.prefixLength)
     }
 
-    private companion object {
+    internal companion object {
         const val WIFI_REATTACH_GRACE_MS = 30_000L
+
+        /** RFC1918 private IPv4 addresses used on local Wi-Fi, routed VLANs, and virtual LANs. */
+        fun isPrivateLanAddress(ip: Inet4Address): Boolean =
+            ip.isSiteLocalAddress && !ip.isLoopbackAddress
     }
 }

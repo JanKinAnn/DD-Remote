@@ -59,7 +59,10 @@ class ShizukuShellService : IShizukuShellService.Stub() {
                 "[SHIZUKU_TIMEOUT]"
             } else {
                 pump.join(2_000)
-                text.toString().trimEnd()
+                val out = text.toString().trimEnd()
+                val exit = process.exitValue()
+                if (exit != 0) "[SHIZUKU_EXIT] code=$exit ${out.lineSequence().firstOrNull().orEmpty().take(200)}".trimEnd()
+                else out
             }
         } catch (error: Exception) {
             "[SHIZUKU_ERROR] ${error.javaClass.simpleName}"

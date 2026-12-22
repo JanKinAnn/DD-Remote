@@ -36,7 +36,7 @@ class TrustStore(
     private val registry = PairingRegistry(
         now = SystemClock::elapsedRealtime,
         loadRaw = {
-            preferences.getString(KEY_DEVICES, null)?.let { sealed -> runCatching { cipher.openText(sealed) }.getOrDefault("") } ?: ""
+            preferences.getString(KEY_DEVICES, null)?.let { sealed -> cipher.openText(sealed).also { check(it.isNotBlank()) } } ?: ""
         },
         saveRaw = { check(preferences.edit().putString(KEY_DEVICES, cipher.sealText(it)).commit()) },
     )
@@ -183,6 +183,7 @@ class TrustStore(
     fun authenticate(token: String): PairingRegistry.TrustedDevice? = registry.authenticate(token)
     fun accepts(token: String): Boolean = registry.accepts(token)
     fun touch(deviceId: String) = registry.touch(deviceId)
+    fun storageAvailable() = registry.storageAvailable()
     fun listDevices(): List<PairingRegistry.TrustedDevice> = registry.listDevices()
     fun device(deviceId: String): PairingRegistry.TrustedDevice? = registry.device(deviceId)
 

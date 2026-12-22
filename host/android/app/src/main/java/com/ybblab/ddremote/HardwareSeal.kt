@@ -19,20 +19,34 @@ class HardwareSeal(
     private val alias: String,
     private val loadExisting: () -> SecretKey? = { loadKeystoreKey(alias) },
     private val generateKey: (strongBox: Boolean) -> SecretKey = { generateKeystoreKey(alias, it) },
+    private val deleteKey: () -> Unit = { deleteKeystoreKey(alias) },
+    private val canResetBrokenKey: () -> Boolean = { false },
 ) : (ByteArray) -> ByteArray {
-    private val signingKey by lazy { key() }
+    @Volatile private var cachedKey: SecretKey? = null
 
-    override fun invoke(data: ByteArray): ByteArray =
-        Mac.getInstance("HmacSHA256").apply { init(signingKey) }.doFinal(data)
-
-    internal fun key(): SecretKey {
-        loadExisting()?.let { return it }
+    override fun invoke(data: ByteArray): ByteArray {
+        val current = key()
         return try {
-            generateKey(true)
+            sign(current, data)
         } catch (error: Exception) {
-            runCatching { Log.w(TAG, "StrongBox key generation unavailable (${error.javaClass.simpleName}); falling back to TEE") }
-            generateKey(false)
+            if (!canResetBrokenKey()) throw error
+            // Recover from a previously generated StrongBox HMAC key whose KeyMint HAL fails at sign time.
+            runCatching { Log.w(TAG, "HardwareSeal signing failed (${error.javaClass.simpleName}); regenerating TEE key") }
+            synchronized(this) {
+                cachedKey = null
+                runCatching { deleteKey() }
+                val replacement = generateKey(false)
+                cachedKey = replacement
+                sign(replacement, data)
+            }
         }
+    }
+
+    private fun sign(secretKey: SecretKey, data: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").apply { init(secretKey) }.doFinal(data)
+
+    internal fun key(): SecretKey = cachedKey ?: synchronized(this) {
+        cachedKey ?: (loadExisting() ?: generateKey(false)).also { cachedKey = it }
     }
 
     private companion object {
@@ -42,6 +56,11 @@ class HardwareSeal(
         fun loadKeystoreKey(alias: String): SecretKey? {
             val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
             return store.getKey(alias, null) as? SecretKey
+        }
+
+        fun deleteKeystoreKey(alias: String) {
+            val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+            if (store.containsAlias(alias)) store.deleteEntry(alias)
         }
 
         fun generateKeystoreKey(alias: String, strongBox: Boolean): SecretKey =

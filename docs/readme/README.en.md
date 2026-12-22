@@ -10,7 +10,7 @@
 Use the apps on your Android phone from a computer, tablet, or another phone, wherever you are.<br />
 No root required · Leaves your VPN slot free · No server to set up
 
-[Download 0.3.8](https://github.com/JanKinAnn/DD-Remote/releases) · [Website](https://dd-remote.ybblab.com)
+[Download 0.3.9](https://github.com/JanKinAnn/DD-Remote/releases) · [Website](https://dd-remote.ybblab.com)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-2563EB?style=flat-square)](../../LICENSE)
 ![Host](https://img.shields.io/badge/host-Android_13%2B-22A06B?style=flat-square)
@@ -31,7 +31,7 @@ No root required · Leaves your VPN slot free · No server to set up
 - **Only the apps you allow.** Apps you leave unselected are neither streamed nor available for remote input.
 - **Direct connections when available.** Connect over the same Wi-Fi network or peer to peer over the internet with WebRTC, with an encrypted relay as a fallback.
 - **No server to set up.** Tailscale is built in, so there’s no separate app to install. Your VPN slot stays free, and you don’t need a DD-Remote account.
-- **One interface across four platforms.** The Controller uses the same interface on macOS, Windows, Linux, and Android (0.3.8 has no iOS build).
+- **One interface across four platforms.** The Controller uses the same interface on macOS, Windows, Linux, and Android (0.3.9 has no iOS build).
 - **Automatic landscape and EasyTier networking.** Landscape apps adjust the remote aspect ratio automatically to fill the screen (Android controllers do not enter immersive full screen). Both ends bundle no-TUN EasyTier and fall back to it after LAN direct fails.
 
 ## How it works
@@ -53,8 +53,8 @@ Report vulnerabilities privately as described in [SECURITY.md](../../SECURITY.md
 
 ## Getting started
 
-1. Download 0.3.8 from [Releases](https://github.com/JanKinAnn/DD-Remote/releases). Install `Host` on the phone (Android 13+) and `Controller` on the device you’ll use to control it. Android APKs support 64-bit `arm64-v8a` and `x86_64`.
-2. The host uses remote port 47820 by default (it switches automatically if occupied); update both ends together. 0.3.8 does not provide an iOS/iPadOS package.
+1. Download 0.3.9 from [Releases](https://github.com/JanKinAnn/DD-Remote/releases). Install `Host` on the phone (Android 13+) and `Controller` on the device you’ll use to control it. Android APKs support 64-bit `arm64-v8a` and `x86_64`.
+2. The host uses remote port 47820 by default (it switches automatically if occupied); update both ends together. 0.3.9 does not provide an iOS/iPadOS package.
 
 ## Building from source
 

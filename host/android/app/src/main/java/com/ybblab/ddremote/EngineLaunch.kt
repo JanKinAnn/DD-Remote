@@ -34,7 +34,8 @@ object EngineLaunch {
             append(": > $DIRECTORY/reoffer; ")
             append("[ \"\$(wc -c <$log 2>/dev/null || echo 0)\" -gt $LOG_ROTATE_BYTES ] && mv -f $log $log.1; ")
             append("(setsid sh -c ${quote(supervisor)} </dev/null >>$log 2>&1 &); ")
-            append("i=0; while [ \$i -lt 30 ] && ! pidof $PROCESS_NAME >/dev/null; do sleep 0.1; i=\$((i+1)); done")
+            append("i=0; while [ \$i -lt 30 ] && ! pidof $PROCESS_NAME >/dev/null; do sleep 0.1; i=\$((i+1)); done; ")
+            append("pidof $PROCESS_NAME >/dev/null")
         }
     }
 

@@ -371,6 +371,7 @@ fun DevicesScreen(app: RemoteApp, onBack: () -> Unit, onOpenDevice: (String) -> 
     val trustVersion by app.trust.version.collectAsStateWithLifecycle()
     val snapshot by app.sessions.snapshot.collectAsStateWithLifecycle()
     val devices = remember(trustVersion, snapshot.viewers.size) { app.trust.listDevices() }
+    val devicesReadable = remember(trustVersion, snapshot.viewers.size) { app.trust.storageAvailable() }
     SubScreen(stringResource(R.string.ui_devices_title), onBack = onBack) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Card {
@@ -381,9 +382,9 @@ fun DevicesScreen(app: RemoteApp, onBack: () -> Unit, onOpenDevice: (String) -> 
                         leading = { IconTile(deviceIcon(device.platform)) }, onClick = { onOpenDevice(device.id) }) { Chevron() }
                     InsetDivider()
                 }
-                ListRow(stringResource(R.string.ui_add_device), leading = { IconTile(RemoteIcons.Add) }, onClick = onAddDevice)
+                if (devicesReadable) ListRow(stringResource(R.string.ui_add_device), leading = { IconTile(RemoteIcons.Add) }, onClick = onAddDevice)
             }
-            GroupFooter(stringResource(R.string.ui_devices_note))
+            GroupFooter(stringResource(if (devicesReadable) R.string.ui_devices_note else R.string.ui_devices_unavailable))
         }
     }
 }

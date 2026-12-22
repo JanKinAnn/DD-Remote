@@ -37,9 +37,7 @@ through its notification. Controllers share one core and one set of pages across
   nodes are refused. Complete pairing by verifying the full host key fingerprint and entering the
   host access password if needed. A host setting allows password-free pairing in a trusted environment.
 
-The controller can recover after a network switch. When it can establish a direct WebRTC path,
-video can use it. The authenticated encrypted connection stays available as a fallback. Direct
-and relayed paths may differ in latency and throughput.
+The controller can recover after a network switch. **All three connection methods share the same pairing trust**: controllers pin the Android host's TLS public key and pairing token rather than a single route, so once paired, Local network, Tailcat, and Tailscale reuse the same trust and access password. Connections automatically prefer Local network → direct WebRTC P2P → Tailcat / Tailscale encrypted relay. Direct and relayed paths may differ in latency and throughput.
 
 ![Local, direct and relayed connections](../../assets/images/network-paths.en.svg)
 
